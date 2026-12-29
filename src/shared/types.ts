@@ -146,7 +146,10 @@ export interface SourceItem extends SourceRef {
   /** Characters of content (the content itself is loaded only when needed). */
   length: number
   pendingCount: number
+  /** Suggestions for Review, decided or not; updates added automatically aren't counted. */
   totalSuggestions: number
+  /** Updates added without review (see addsWithoutReview). */
+  autoCount: number
   /** Estimated cost in US dollars of its latest AI run; null when it cost nothing, wasn't read, or the price isn't known. */
   estimatedCost: number | null
 }
@@ -166,7 +169,10 @@ export interface ImportResult {
   source: SourceItem
   /** True when identical content was imported before; nothing new was created or sent. */
   duplicate: boolean
+  /** Suggestions waiting in Review. */
   suggestionsCreated: number
+  /** Updates added without review. */
+  updatesAdded: number
   error: string | null
 }
 
@@ -223,7 +229,8 @@ export interface SuggestionPayload {
 export interface Suggestion {
   id: number
   kind: SuggestionKind
-  status: 'pending' | 'accepted' | 'rejected'
+  /** auto: added without review (addsWithoutReview). */
+  status: 'pending' | 'accepted' | 'rejected' | 'auto'
   payload: SuggestionPayload
   /** Quote from the source that supports the suggestion. */
   evidence: string

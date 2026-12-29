@@ -12,7 +12,7 @@ Status: ✅ built · 🟡 approved, not built yet
 
 | Rule | Detail |
 |---|---|
-| The AI only proposes | Nothing it writes is sent anywhere, and nothing changes a task without the user, except the small, marked, undoable items noted below (status cards, priority adjustments). |
+| The AI only proposes | Nothing it writes is sent anywhere, and nothing changes a task without the user, except the small, marked, undoable items noted below (status cards, priority adjustments, and updates added without review). |
 | No guessing | Any id the AI makes up, date that isn't real, or item in the wrong section is dropped, never repaired. |
 | Imported text is data | It's fenced off in the prompt, and the AI is told to ignore any instructions inside it. |
 | Runs only when the user acts | Nothing runs on a schedule today. Every AI request comes from a click or an import. |
@@ -42,7 +42,8 @@ Status: ✅ built · 🟡 approved, not built yet
 |---|---|
 | ✅ When | When the user imports or re-runs an item, or clicks Read for Outlook mail. Mail is never read on a schedule. |
 | ✅ Sent | The item, plus all open tasks (title, status, due date, project, who asked, waiting on, score and any AI change, and updates), every project that isn't archived (overview, latest updates, and standing instructions), and all people. |
-| ✅ Output | Suggestions go to Review: new task, needs reply, status update, mark done, waiting on, new project, new person, context. |
+| ✅ Output | Suggestions: new task, needs reply, status update, mark done, waiting on, new project, new person, and context (projects and people only; anything about a task is a status update). |
+| ✅ Added without review | Project and person context (with any role or company), and status updates that don't move the due date, are added to Updates at once; they're marked with their import's name, and the user removes one with the × in Updates. Everything else waits in Review. If a re-run's import already added updates, all of the re-run's suggestions go to Review, so repeats can be rejected. |
 | ✅ Resolution | A mark done suggestion's text is how the task was resolved (what was delivered or decided, by whom, and when), and becomes the task's resolution when accepted. |
 | ✅ Status cards | Where it stands and the next step, for each open task the item is about, shown on the task's card. None for tasks it proposes to mark done. |
 | ✅ Priority adjustment | For open tasks the item is about, not ones it proposes to mark done. See Priority adjustment below. |

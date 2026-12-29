@@ -8,7 +8,7 @@ Every rule the app follows, on one page: how tasks are scored and listed, what R
 
 | Rule | Detail | Where |
 |---|---|---|
-| The AI only proposes | Every suggestion waits in Review and changes nothing until the user accepts it. The only exceptions are small, marked, and undoable: "Where this stands" cards and AI priority changes. | `src/main/services/suggestions.ts` · `accept` |
+| The AI only proposes | Every suggestion waits in Review and changes nothing until the user accepts it. The only exceptions are small, marked, and undoable: "Where this stands" cards, AI priority changes, and updates that only add a dated line (see Added without review). | `src/main/services/suggestions.ts` · `accept`, `addsWithoutReview` |
 | Nothing is sent | The app never sends email, messages, or invites. The mail scripts never send, move, delete, or flag mail. Draft replies are saved as drafts or opened in a window, never sent. | `src/main/mail/outlook.ps1`, `src/main/mail/applemail.jxa` |
 | Runs when the user acts | No AI request runs on a schedule. The only timer recomputes scores, saves ended weeks, reads the calendar, and makes the daily backup. | `src/main/index.ts` |
 | Data stays on this computer | One SQLite database and a settings file in the app's data folder. The API key is encrypted by the operating system. Only the AI provider the user picks sees any data (see AI choice). | `src/main/db.ts`, `src/main/services/secrets.ts` |
@@ -103,7 +103,8 @@ The score runs from 0 to 100 and is worked out by the app from three signals. Th
 | Rule | Detail | Where |
 |---|---|---|
 | Notes | The user's own text on a task. When a new task is accepted from Review, the AI's details become its first Notes (see Open questions). | `src/main/services/suggestions.ts` · `createTask` |
-| Updates | Dated lines on every task, project, and person, newest first, such as "Nov 2, 2026: Pricing approved (from “Weekly sync”)". They come from status updates and context accepted in Review, plus any the user adds. | `src/shared/notes.ts` |
+| Updates | Dated lines on every task, project, and person, newest first, such as "Nov 2, 2026: Pricing approved (from “Weekly sync”)". They come from imports (status updates and context, many added without review), plus any the user adds. | `src/shared/notes.ts` |
+| Remove an update | Hovering a line in the Updates window shows ×, which removes that line at once. Edit still changes them all as text. | `src/renderer/src/components/UpdatesWindow.tsx` |
 | Latest | Each editor shows the newest update under its Updates button. | `src/renderer/src/components/UpdatesWindow.tsx` |
 | Activity | A read-only log of each task's changes, newest first: created; status; due date set, moved, or removed; project; asked by; title; priority set by hand; follow-ups; AI priority changes; draft replies saved or opened; merges. Not recorded: notes, subtasks, updates, and the score's recalculation. | `src/main/services/task-events.ts` · `taskChanges` |
 | Merged Activity | A merge adds "Merged in “…”", then a line per field it changed. The removed item's lines move over and end with "on “its title”". | `src/main/services/task-merge.ts` · `merge`; `src/shared/events.ts` · `eventOn` |
@@ -120,16 +121,17 @@ The score runs from 0 to 100 and is worked out by the app from three signals. Th
 | Name | The first line, up to 60 characters. Claude and Ollama rename a text import the user didn't name (up to 80 characters), but never mail, a file (it keeps its file name), a Copilot answer, or an import the user has renamed. | `src/main/services/sources.ts` · `extract` |
 | Date | The date on the Import card (today by default). Relative dates in the text, like "Friday", count from it. | `src/main/services/sources.ts` · `importAndExtract` |
 | Copilot answers | An answer that starts with the Copilot Prompt Generator's marker line is named and dated from it, and records the time span it covers. The next prompt starts where the last imported answer ended (7 days back the first time). | `src/main/services/copilot.ts` |
-| What happens next | The selected AI reads the item plus the open tasks, projects, and people (see AI-RULES.md). Suggestions go to Review; status cards and AI priority changes are applied right away. An error is saved on the import and shown there. | `src/main/services/sources.ts` · `extract` |
-| Run again | Replaces the import's pending suggestions. Ones already accepted or rejected stay. | `src/main/services/sources.ts` · `extract` |
+| What happens next | The selected AI reads the item plus the open tasks, projects, and people (see AI-RULES.md). Suggestions go to Review, except updates added without review; status cards and AI priority changes are applied right away. An error is saved on the import and shown there. | `src/main/services/sources.ts` · `extract` |
+| Run again | Replaces the import's pending suggestions. Ones already accepted, rejected, or added stay. If the import already added updates without review, everything from the re-run goes to Review, so repeats can be rejected. | `src/main/services/sources.ts` · `extract` |
+| Added without review | Project and person context, and status updates that don't move the task's due date, are applied as soon as the import is read and never appear in Review. The import's toast and its Recent imports row count them ("3 updates"). One that can't be applied stays in Review. | `src/main/services/suggestions.ts` · `addsWithoutReview`, `addWithoutReview` |
 | Review order | New projects and people first, then the rest in the order the AI gave them. | `src/main/ai/schema.ts` · `validateSuggestions` |
 | Accept | Applies the suggestion with any edits, links the task to the import, and records "accepted in Review" in Activity. It's one step: if anything fails, nothing changes. | `src/main/services/suggestions.ts` · `accept` |
 | Linked new items | Accepting a task that's linked to a proposed project or person creates that project or person first. Rejecting the project or person removes the link from the task's suggestion. | `src/main/services/suggestions.ts` · `createdBy` |
 | New task, Needs reply | Creates an open task with the title, due date, project, and who asked; the AI's details become its Notes. | `src/main/services/suggestions.ts` · `createTask` |
 | Waiting on | Puts an existing task in Waiting on (on "someone" if no name is given), or creates a waiting task. A task already waiting keeps its start time. | `src/main/services/suggestions.ts` · `accept` |
-| Status update | Adds a dated update to the task, and changes the due date if the update gave a new one. | `src/main/services/suggestions.ts` · `accept` |
+| Status update | Adds a dated update to the task, and changes the due date if the update gave a new one. Only one that moves the due date goes to Review. | `src/main/services/suggestions.ts` · `accept` |
 | Looks done | Marks the task done, with the suggestion's text (editable before accepting) as its resolution. An empty text keeps any resolution the task already has. | `src/main/services/suggestions.ts` · `accept` |
-| Context | Adds a dated update to the project, person, or task. For a person it can also fill in their role and company. | `src/main/services/suggestions.ts` · `accept` |
+| Context | Adds a dated update to the project or person, without review. For a person it can also fill in their role and company. Task context was merged into status updates; any still waiting in Review accept as before. | `src/main/services/suggestions.ts` · `accept` |
 | New project, New person | Creates it, or reuses one with the same name (ignoring case), with the details as its first update. New people start at 1★. | `src/main/services/suggestions.ts` · `accept` |
 | Reject | Marks it rejected. Nothing else changes. | `src/main/services/suggestions.ts` · `reject` |
 | Delete an import | Deletes it, its AI log, and all its suggestions, pending and decided. Tasks made from it stay. | `src/main/services/sources.ts` · `delete` |

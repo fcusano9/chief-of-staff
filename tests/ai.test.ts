@@ -84,7 +84,7 @@ describe('AI import and review queue', () => {
 
   const sourcesWith = (p: AiProvider) => {
     provider = p
-    return new SourceService(db, () => provider, () => 'Frank Cusano')
+    return new SourceService(db, () => provider, () => 'Frank Cusano', suggestions)
   }
 
   it('drops suggestions that reference tasks, projects or briefs that do not exist', () => {
@@ -154,14 +154,16 @@ describe('AI import and review queue', () => {
     const sources = sourcesWith(
       new FakeProvider([
         raw({ kind: 'new_task', title: 'Send pricing deck', due_date: '2026-11-06', project_id: roadmap.id }),
-        raw({ kind: 'status_update', task_id: slides.id, details: 'Timeline approved by Dana' }),
+        raw({ kind: 'status_update', task_id: slides.id, details: 'Timeline approved by Dana', due_date: '2026-11-20' }),
         raw({ kind: 'mark_done', task_id: faq.id, details: 'FAQ sent to dealers' }),
         raw({ kind: 'waiting_on', task_id: margin.id, waiting_on: 'Finance' }),
         raw({ kind: 'brief_update', brief_scope: 'project', brief_owner_id: roadmap.id, details: 'Tiers changed from 3 to 4' }),
       ]),
     )
     const result = await sources.importAndExtract({ kind: 'meeting_transcript', title: 'Pricing review', content: 'transcript' })
-    expect(result.suggestionsCreated).toBe(5)
+    // Project context is added at once; the rest wait in Review.
+    expect(result).toMatchObject({ suggestionsCreated: 4, updatesAdded: 1 })
+    expect(briefs.get('project', roadmap.id).summary).toMatch(/: Tiers changed from 3 to 4 \(from “Pricing review”\)$/)
     const pending = suggestions.listPending()
     const byKind = (k: string) => pending.find((s) => s.kind === k)!
 
@@ -174,8 +176,9 @@ describe('AI import and review queue', () => {
 
     suggestions.accept(byKind('status_update').id)
     const updated = tasks.get(slides.id)!
-    // Status updates land in the task's Updates with their source, and count as activity.
+    // Status updates land in the task's Updates with their source, move the date, and count as activity.
     expect(briefs.get('task', slides.id).summary).toMatch(/: Timeline approved by Dana \(from “Pricing review”\)$/)
+    expect(updated.dueDate).toBe('2026-11-20')
     expect(updated.lastActivityAt >= slides.lastActivityAt).toBe(true)
 
     suggestions.accept(byKind('mark_done').id)
@@ -187,11 +190,40 @@ describe('AI import and review queue', () => {
     expect(tasks.get(margin.id)!.status).toBe('waiting_on')
     expect(tasks.get(margin.id)!.waitingOn).toBe('Finance')
 
-    suggestions.accept(byKind('brief_update').id)
-    expect(briefs.get('project', roadmap.id).summary).toContain('Tiers changed from 3 to 4')
-
     expect(suggestions.pendingCount()).toBe(0)
     expect(() => suggestions.accept(byKind('new_task').id)).toThrow(/already handled/)
+  })
+
+  it('adds context and status updates that keep the due date without review', async () => {
+    const roadmap = projects.save({ id: 0, name: 'Roadmap', color: '#7F77DD', status: 'active' })
+    const dana = people.save({ id: 0, name: 'Dana Lee', role: 'Manager', company: null, email: null, priorityWeight: 3 })
+    const slides = tasks.save(input({ title: 'Roadmap slides', dueDate: '2026-11-10' }))
+    const faq = tasks.save(input({ title: 'Dealer FAQ' }))
+    const deck = tasks.save(input({ title: 'Pricing deck', dueDate: '2026-11-10' }))
+    const fake = new FakeProvider([
+      raw({ kind: 'brief_update', brief_scope: 'project', brief_owner_id: roadmap.id, details: 'Launch moved to March' }),
+      raw({ kind: 'brief_update', brief_scope: 'person', brief_owner_id: dana.id, details: 'Prefers one-page summaries', role: 'Director' }),
+      raw({ kind: 'status_update', task_id: slides.id, details: 'Draft shared', due_date: '2026-11-10' }),
+      raw({ kind: 'status_update', task_id: faq.id, details: 'Legal is reviewing' }),
+      raw({ kind: 'status_update', task_id: deck.id, details: 'Needs another week', due_date: '2026-11-17' }),
+    ])
+    const sources = sourcesWith(fake)
+    const result = await sources.importAndExtract({ kind: 'note', title: 'Sync', content: 'notes' })
+    expect(result).toMatchObject({ suggestionsCreated: 1, updatesAdded: 4 })
+    expect(briefs.get('project', roadmap.id).summary).toContain('Launch moved to March')
+    expect(briefs.get('person', dana.id).summary).toContain('Prefers one-page summaries')
+    expect(people.list().find((p) => p.id === dana.id)!.role).toBe('Director')
+    expect(briefs.get('task', slides.id).summary).toContain('Draft shared')
+    expect(briefs.get('task', faq.id).summary).toContain('Legal is reviewing')
+    // Only the one that moves a due date waits in Review, and nothing else about the task changed.
+    expect(suggestions.listPending().map((s) => s.payload.details)).toEqual(['Needs another week'])
+    expect(tasks.get(deck.id)!.dueDate).toBe('2026-11-10')
+    expect(briefs.get('task', deck.id).summary).toBe('')
+    expect(result.source).toMatchObject({ totalSuggestions: 1, autoCount: 4 })
+
+    // A re-run of the same import keeps everything in Review, so repeats can be rejected.
+    const again = await sources.extract(result.source.id)
+    expect(again).toMatchObject({ suggestionsCreated: 5, updatesAdded: 0 })
   })
 
   it('rejecting leaves tasks untouched', async () => {

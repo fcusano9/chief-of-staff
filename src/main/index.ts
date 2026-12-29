@@ -143,7 +143,7 @@ function buildProvider(spec: ProviderSpec): AiProvider {
   }
   return new DemoProvider()
 }
-const sources = new SourceService(db, currentProvider, () => settings.current.userName)
+const sources = new SourceService(db, currentProvider, () => settings.current.userName, suggestions)
 const briefings = new BriefingService(db, tasks, currentProvider, () => settings.current.userName)
 const weekly = new WeeklyService(db, tasks, currentProvider, () => settings.current.userName)
 const usage = new UsageService(db)

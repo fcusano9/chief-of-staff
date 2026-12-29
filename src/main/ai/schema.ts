@@ -14,7 +14,7 @@ export const RawSuggestionSchema = z.object({
   project_name: z.string().nullable().describe(F.project_name),
   requester_name: z.string().nullable().describe(F.requester_name),
   waiting_on: z.string().nullable().describe(F.waiting_on),
-  brief_scope: z.enum(['project', 'task', 'person']).nullable().describe(F.brief_scope),
+  brief_scope: z.enum(['project', 'person']).nullable().describe(F.brief_scope),
   brief_owner_id: z.number().int().nullable().describe(F.brief_owner_id),
   role: z.string().nullable().describe(F.role),
   company: z.string().nullable().describe(F.company),
@@ -165,7 +165,6 @@ export function validateSuggestions(raw: RawSuggestion[], ctx: ExtractionContext
       const owner = r.brief_owner_id
       const ok =
         (r.brief_scope === 'project' && owner != null && projectIds.has(owner)) ||
-        (r.brief_scope === 'task' && owner != null && taskIds.has(owner)) ||
         (r.brief_scope === 'person' && owner != null && personIds.has(owner))
       if (ok && r.brief_scope === 'person') {
         const person = ctx.people.find((x) => x.id === owner)!

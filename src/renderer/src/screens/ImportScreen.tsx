@@ -61,10 +61,11 @@ export function ImportScreen() {
     setFailure(null)
     setContent('')
     setFile(null)
+    const added = r.updatesAdded > 0 ? `${r.updatesAdded} update${r.updatesAdded === 1 ? '' : 's'} added` : ''
     if (r.suggestionsCreated > 0) {
-      toast(`${r.suggestionsCreated} suggestion${r.suggestionsCreated === 1 ? '' : 's'} ready to review`)
+      toast([`${r.suggestionsCreated} suggestion${r.suggestionsCreated === 1 ? '' : 's'} to review`, added].filter(Boolean).join(' · '))
       go('review')
-    } else toast('Nothing actionable found. The item is saved in your archive.')
+    } else toast(added || 'Nothing actionable found. The item is saved in your archive.')
   }
 
   const run = async () => {
@@ -182,12 +183,16 @@ export function ImportScreen() {
   )
 }
 
+/** " · 3 updates" for updates an import added without review; nothing when there were none. */
+const updatesNote = (n: number) => (n > 0 ? ` · ${n} update${n === 1 ? '' : 's'}` : '')
+
 /** One mail import (Outlook or Apple Mail): a summary row that opens to show each conversation it read. */
 function MailRunRow({ run, open, onToggle, busy, rerun }: { run: MailImportRun; open: boolean; onToggle: () => void; busy: boolean; rerun: (id: number) => void }) {
   const mailApp = useMailApp()
   const { go } = useApp()
   const pending = run.conversations.reduce((n, s) => n + s.pendingCount, 0)
   const total = run.conversations.reduce((n, s) => n + s.totalSuggestions, 0)
+  const added = run.conversations.reduce((n, s) => n + s.autoCount, 0)
   const failed = run.conversations.filter((s) => s.extractError).length
   const n = run.conversations.length
   const costs = run.conversations.map((s) => s.estimatedCost).filter((c): c is number => c != null)
@@ -210,7 +215,7 @@ function MailRunRow({ run, open, onToggle, busy, rerun }: { run: MailImportRun; 
               {pending} to review
             </button>
           ) : (
-            `${total} suggestion${total === 1 ? '' : 's'}`
+            `${total} suggestion${total === 1 ? '' : 's'}${updatesNote(added)}`
           )}
           <CostNote cost={cost} what="every conversation in this import (each one's latest run)" />
         </span>
@@ -278,7 +283,7 @@ function SourceRow({ s, busy, rerun, nested }: { s: SourceItem; busy: boolean; r
             {s.pendingCount} to review
           </button>
         ) : s.extractedAt ? (
-          `${s.totalSuggestions} suggestion${s.totalSuggestions === 1 ? '' : 's'} · ${s.extractedBy}`
+          `${s.totalSuggestions} suggestion${s.totalSuggestions === 1 ? '' : 's'}${updatesNote(s.autoCount)} · ${s.extractedBy}`
         ) : (
           'Not read yet'
         )}

@@ -65,12 +65,12 @@ export const STATUS_BULLETS_FIELD = `Where it stands now, as 2 or ${MAX_STATUS_B
 export const importKindDefinitions = (name: string): Record<SuggestionKind, string> => ({
   new_task: `something ${name} personally needs to do (assigned to them, volunteered by them, or clearly theirs). Skip tasks owned by other people unless ${name} must follow up, and skip anything already on the open-task list. If it belongs to a project you propose with new_project, set project_name to that project's name.`,
   needs_reply: `someone asked ${name} a direct question, or for a decision, approval or information, and is waiting for ${name}'s answer, which ${name} hasn't given later in the item. Title is "Reply to <their name>: <topic>" (under 80 characters); requester_name is who is waiting; due_date only if they gave a deadline. Don't propose a separate new_task just for replying; propose a new_task only for work beyond the reply. Skip it for FYIs, thank-yous and questions sent to a group that someone else answered.`,
-  status_update: `meaningful progress, a decision, or a changed date on an existing open task. Use its task_id.`,
+  status_update: `meaningful progress, a decision, a changed date, or new context that will still matter later about an existing open task. Use its task_id. Put the text to add to the task's updates in details, written so it makes sense on its own months later; set due_date only when the task's due date changes.`,
   mark_done: `an existing open task that the source shows is finished, including a waiting-on task whose answer or deliverable has now arrived. Use its task_id. details is how it was resolved: one or two factual sentences (what was delivered or decided, by whom, and when) that still make sense months later.`,
   waiting_on: `${name} is now waiting on someone else for an existing task (task_id) or a new item (task_id null, title set). This includes ${name} asking someone, in a message ${name} sent, for an answer, file or decision they haven't delivered yet in the item; title says what is owed, and waiting_on is that person's name. Skip it if the open-task list already waits on them for the same thing.`,
   new_project: `a named, ongoing initiative with its own goal or several pieces of work (for example "the dealer training program") that is not in the project list. Title is the project's name; details is a one- or two-sentence summary of its goal, timing and who is involved. One-off requests are tasks, not projects.`,
   new_person: `someone ${name} works with who is not in the people list: they ask ${name} for something, ${name} is waiting on them, or they own a decision or piece of work ${name} cares about. Title is their full name as written; set role, company and email only if the source states them; details is what's worth remembering about them. Skip people only mentioned in passing, and never propose ${name}.`,
-  brief_update: `new context about an existing project, person, or task that will still matter later: a decision with its date, a change in scope, goal or timeline, who now owns what, or a stakeholder's preference. Use brief_scope and brief_owner_id from the lists. Put the text to add in details, written so it makes sense on its own months later. Propose one whenever the source contains such a fact; don't repeat what the brief already says. For a person, also set role and company when the source states them and they differ from the people list (details can then be empty if there's nothing else to add).`,
+  brief_update: `new context about an existing project or person that will still matter later: a decision with its date, a change in scope, goal or timeline, who now owns what, or a stakeholder's preference. Use brief_scope and brief_owner_id from the lists; never use it for a task. Put the text to add in details, written so it makes sense on its own months later. Propose one whenever the source contains such a fact; don't repeat what the brief already says. For a person, also set role and company when the source states them and they differ from the people list (details can then be empty if there's nothing else to add).`,
 })
 
 /**
@@ -107,7 +107,7 @@ ${nextActions}`
  * - name: the user's full name.
  */
 export const importNextActionRule = (name: string) => `
-Also fill next_actions: for each existing open task this item is about (one you propose a status_update, waiting_on or brief_update for, or that the item clearly moves forward), where it stands after this item and the single concrete step ${name} should take next. ${statusRule(name)} action is one sentence starting with a verb (for example "Send Dana the two budget options"). Use only task_id values from the open-task list, at most one per task. Skip tasks you propose to mark done, and leave next_actions empty if the item moves no existing task forward.
+Also fill next_actions: for each existing open task this item is about (one you propose a status_update or waiting_on for, or that the item clearly moves forward), where it stands after this item and the single concrete step ${name} should take next. ${statusRule(name)} action is one sentence starting with a verb (for example "Send Dana the two budget options"). Use only task_id values from the open-task list, at most one per task. Skip tasks you propose to mark done, and leave next_actions empty if the item moves no existing task forward.
 
 ${priorityChangeRule('priority_changes', 'open tasks this item is about')} Use only task_id values from the open-task list, and skip tasks you propose to mark done.
 `
@@ -141,7 +141,7 @@ export const IMPORT_FIELDS = {
   requester_name: 'Who asked for this, as written in the source, else null',
   waiting_on: 'Who or what the user is waiting on (waiting_on only), else null',
   brief_scope: 'For brief_update: which kind of brief',
-  brief_owner_id: 'For brief_update: ID of the project, task, or person',
+  brief_owner_id: 'For brief_update: ID of the project or person',
   role: 'For new_person, or brief_update on a person: their job title or role as stated in the source, else null',
   company: 'For new_person, or brief_update on a person: the company or organization they work for, as stated in the source, else null',
   email: 'For new_person: their email address if it appears in the source, else null',

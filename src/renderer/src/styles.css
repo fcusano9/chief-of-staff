@@ -211,9 +211,13 @@ body.resizing { cursor: col-resize; user-select: none; }
 .dialog-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .dialog-body { overflow: auto; padding: 0 16px 12px; min-height: 0; }
 .dialog-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); }
-.hist { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; padding: calc(var(--row-py) + 1px) 0; border-top: 1px solid var(--border); }
+.hist { display: grid; grid-template-columns: 96px minmax(0, 1fr) 22px; gap: 10px; padding: calc(var(--row-py) + 1px) 0; border-top: 1px solid var(--border); }
 .hist:first-of-type { border-top: 0; }
 .hist-new { color: var(--accent); font-size: calc(var(--fs-xs) - 1px); }
+/* Remove, shown on hover (or keyboard focus) so it stays out of the way. */
+.hist-x { visibility: hidden; align-self: start; border: 0; background: none; color: var(--faint); cursor: pointer; font-size: var(--fs); line-height: 1; padding: 2px 4px; border-radius: 4px; }
+.hist:hover .hist-x, .hist-x:focus-visible { visibility: visible; }
+.hist-x:hover { color: var(--danger); background: var(--hover); }
 .palette { width: 580px; max-width: 92vw; background: var(--raised); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 .palette input { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: none; padding: 14px 16px; font-size: 15px; outline: 0; }
 .pi { display: flex; align-items: center; gap: 10px; padding: 7px 16px; cursor: pointer; }

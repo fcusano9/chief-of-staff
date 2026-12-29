@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import { SOURCE_KIND_LABELS, type AiRun, type ImportRequest, type ImportResult, type SourceItem, type SourceKind } from '@shared/types'
+import { DEFAULT_SETTINGS, SOURCE_KIND_LABELS, type AiRun, type ImportRequest, type ImportResult, type SourceItem, type SourceKind } from '@shared/types'
 import { buildExtractionContext, type ExtractionContext } from '../ai/context'
 import type { AiProvider } from '../ai/provider'
 import { validateSuggestions, type DroppedSuggestion, type SuggestionDraft } from '../ai/schema'
@@ -9,6 +9,9 @@ import { AiLogService } from './ai-log'
 import { cleanNextActions, NextActionService } from './next-actions'
 import { cleanAdjustments, PriorityAdjustmentService } from './priority-adjustments'
 import { CopilotService, parseMarker } from './copilot'
+import { BriefService, PersonService, ProjectService } from './directory'
+import { SuggestionService } from './suggestions'
+import { TaskService } from './tasks'
 
 /** Removes WEBVTT/SRT timing lines and cue numbers so transcripts read as plain text. */
 export function cleanTranscript(text: string): string {
@@ -28,7 +31,8 @@ const SOURCE_SELECT = `
   SELECT s.id, s.kind, s.title, s.from_name, s.occurred_at, s.imported_at, s.extracted_at, s.extracted_by, s.extract_error,
          LENGTH(s.content) AS length, s.mail_meta IS NOT NULL AS from_outlook,
          (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status = 'pending') AS pending_count,
-         (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id) AS total_count
+         (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status <> 'auto') AS total_count,
+         (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status = 'auto') AS auto_count
   FROM source_items s`
 
 function toSource(r: Record<string, unknown>, estimatedCost: number | null): SourceItem {
@@ -45,6 +49,7 @@ function toSource(r: Record<string, unknown>, estimatedCost: number | null): Sou
     length: Number(r.length),
     pendingCount: Number(r.pending_count),
     totalSuggestions: Number(r.total_count),
+    autoCount: Number(r.auto_count),
     fromOutlook: Number(r.from_outlook) === 1,
     estimatedCost,
   }
@@ -72,7 +77,9 @@ export class SourceService {
     private readonly db: DatabaseSync,
     private readonly provider: () => AiProvider,
     private readonly userName: () => string,
+    suggestions?: SuggestionService,
   ) {
+    this.suggestions = suggestions ?? new SuggestionService(db, new TaskService(db, () => DEFAULT_SETTINGS.priorityWeights), new BriefService(db), new ProjectService(db), new PersonService(db))
     this.aiLog = new AiLogService(db)
     this.nextActions = new NextActionService(db)
     this.adjustments = new PriorityAdjustmentService(db)
@@ -80,6 +87,7 @@ export class SourceService {
   }
 
   private readonly copilot: CopilotService
+  private readonly suggestions: SuggestionService
   private readonly aiLog: AiLogService
   private readonly nextActions: NextActionService
   private readonly adjustments: PriorityAdjustmentService
@@ -119,7 +127,7 @@ export class SourceService {
     if (!content) throw new Error('There is nothing to import. Paste some text or choose a file.')
     const hash = contentHash(content)
     const existing = this.db.prepare('SELECT id FROM source_items WHERE content_hash = ?').get(hash) as { id: number } | undefined
-    if (existing) return { source: this.get(Number(existing.id))!, duplicate: true, suggestionsCreated: 0, error: null }
+    if (existing) return { source: this.get(Number(existing.id))!, duplicate: true, suggestionsCreated: 0, updatesAdded: 0, error: null }
 
     // An answer to a Copilot Prompt Generator prompt names and dates itself, and records what it covered.
     const marker = parseMarker(content)
@@ -191,6 +199,9 @@ export class SourceService {
       const changes = cleanAdjustments(raw.priority_changes, covered)
       this.aiLog.finishRun(runId, { raw, kept: drafts, dropped })
       const now = nowIso()
+      // A re-run keeps everything in Review if an earlier run already added updates, so repeats can be rejected.
+      const addedBefore = Number((this.db.prepare(`SELECT COUNT(*) AS n FROM suggestions WHERE source_id = ? AND status = 'auto'`).get(sourceId) as { n: number }).n) > 0
+      let updatesAdded = 0
       transaction(this.db, () => {
         // Shown on each task's card only; they change nothing and don't go to Review.
         this.nextActions.save(nextActions, { writtenBy: provider.label, origin: 'import', originLabel: String(row.title) })
@@ -210,6 +221,8 @@ export class SourceService {
           }
           const id = Number(insert.run(sourceId, d.kind, JSON.stringify(payload), d.evidence, now).lastInsertRowid)
           if (d.kind === 'new_project' || d.kind === 'new_person') created.set(`${d.kind}|${d.payload.title.toLowerCase()}`, id)
+          // Context and status updates that don't move a date are added now and skip Review.
+          if (!addedBefore && this.suggestions.addWithoutReview(id)) updatesAdded++
         }
         this.db.prepare('UPDATE source_items SET extracted_at = ?, extracted_by = ?, extract_error = NULL WHERE id = ?').run(now, provider.label, sourceId)
         // A text import the user didn't name takes the AI's name and type for it (not mail: it has a subject).
@@ -219,12 +232,12 @@ export class SourceService {
           this.db.prepare('UPDATE source_items SET title = ?, kind = ? WHERE id = ?').run(aiTitle, aiKind, sourceId)
         }
       })
-      return { source: this.get(sourceId)!, duplicate: false, suggestionsCreated: drafts.length, error: null }
+      return { source: this.get(sourceId)!, duplicate: false, suggestionsCreated: drafts.length - updatesAdded, updatesAdded, error: null }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       this.aiLog.finishRun(runId ?? this.aiLog.startRun(sourceId, 'AI not set up'), { error: message })
       this.db.prepare('UPDATE source_items SET extract_error = ? WHERE id = ?').run(message, sourceId)
-      return { source: this.get(sourceId)!, duplicate: false, suggestionsCreated: 0, error: message }
+      return { source: this.get(sourceId)!, duplicate: false, suggestionsCreated: 0, updatesAdded: 0, error: message }
     }
   }
 

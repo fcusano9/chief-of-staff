@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided, why, and who decided. Add an entry whenever a choice would surprise someone reading the code later. When a later decision replaces part of an entry, the older entry says so with a **Later:** note rather than being rewritten.
 
+### 2026-12-29 · Context updates skip Review; task context merged into status updates (Frank)
+Frank's choices for issue #78 (mockup `design/auto-context.html`, approved). He accepted almost every context update, and reviewing them made imports slow, so only suggestions that change something stay in Review.
+- **Added without review:** project and person context (including a new role or company), and status updates that don't move a due date. Each only adds a dated line to Updates, marked with the import's name. This is a third exception to "the AI only proposes", next to status cards and AI priority changes.
+- **Still reviewed:** new tasks, replies, projects, and people, Waiting on, Looks done, and status updates that move a due date, because a date change moves the task's score.
+- **Task context removed:** it saved exactly what a status update saves, and the local model could return the same fact as both. The AI is no longer offered it; status updates carry the "lasting fact" wording.
+- **Undo kept out of the way:** a hover × on each line in the Updates window, no confirm. No count in Review (the mockup's recommended "None", approved with the rest); the toast and Recent imports count them.
+- **Re-runs go to Review** (added in the build, not in the mockup): if an import already added updates, a re-run's suggestions all wait in Review, since the AI would likely repeat lines it added before.
+
 ### 2026-11-19 · Model tests and the Effort setting (Frank)
 Frank's choices for issue #67 (mockup `design/model-test.html`, approved after three rounds). The goal is to find the cheapest model and effort that doesn't make imports worse.
 - **Behind a Developer Tools switch in Settings,** in the installed app too, not only in dev mode, because the point is testing on real imports. Effort shows only while the switch is on.
