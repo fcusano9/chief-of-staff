@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Context updates added automatically</title>
+<style>
+:root {
+  --bg: #fafafa; --surface: #fff; --hover: #f2f2f3; --sel: #ebebee;
+  --border: #e7e7ea; --border-strong: #d4d4d8; --text: #18181b; --muted: #71717a; --faint: #a1a1aa;
+  --accent: #5b5bd6; --accent-bg: #ededfc; --danger: #d93a3a; --warn: #b7791f; --ok: #2f855a;
+  --k-task: #5b5bd6; --k-project: #17845f; --k-person: #2a74c4; --k-project-ctx: #b5600f; --k-person-ctx: #c23e70; --k-task-ctx: #627083; --k-reply: #a1379e;
+  --font: Inter, system-ui, sans-serif; --mono: ui-monospace, 'JetBrains Mono', monospace;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #0d0d10; --surface: #131317; --hover: #1c1c22; --sel: #24242c;
+  --border: #25252c; --border-strong: #33333c; --text: #ececf0; --muted: #8d8d98; --faint: #5c5c66;
+  --accent: #8b8bf5; --accent-bg: #25254a; --danger: #f26d6d; --warn: #e0a84a; --ok: #5cc28c;
+  --k-task: #8b8bf5; --k-project: #5cc2a0; --k-person: #6aa8ee; --k-project-ctx: #e8a057; --k-person-ctx: #ef86ac; --k-task-ctx: #9aa7b8; --k-reply: #dc8ad8;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13.5px/1.55 var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+.top { display: flex; align-items: center; gap: 8px; padding: 6px 16px; min-height: 44px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--surface); }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: 10px; white-space: nowrap; }
+.logo b { width: 20px; height: 20px; border-radius: 6px; background: var(--text); color: var(--bg); display: grid; place-items: center; font-size: 10px; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: var(--surface); padding: 3px 12px; cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--sel); color: var(--text); }
+.seglabel { color: var(--faint); font-size: 12px; margin-left: 6px; }
+.btn { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 6px; padding: 4px 11px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); padding: 2px 6px; }
+.btn.ghost:hover { color: var(--text); background: var(--hover); }
+.btn.sm { font-size: 12.5px; padding: 2px 9px; }
+.page { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
+.head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.head h1 { font-size: 18px; margin: 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--muted); } .faint { color: var(--faint); } .mono { font-family: var(--mono); }
+.label { color: var(--muted); font-size: 12.5px; }
+.label b { color: var(--text); font-weight: 500; }
+.list { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.r { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.r:first-child { border-top: 0; }
+.r.sel { background: var(--sel); }
+.r.ctx { opacity: 1; }
+.chip { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 5px; white-space: nowrap; }
+.pchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.pchip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.s-title { font-size: 14.5px; font-weight: 600; }
+.s-details { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 3px; }
+.meta { color: var(--faint); font-size: 12.5px; margin-top: 3px; }
+.notes { margin-top: 26px; border: 1px dashed var(--border-strong); border-radius: 8px; padding: 12px 18px; color: var(--muted); }
+.notes h3 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+.notes li { margin: 4px 0; }
+.notes b { color: var(--text); font-weight: 500; }
+.notes .q { color: var(--text); }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 0 16px; height: 40px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+.tabs span { padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+.tabs span.on { color: var(--text); background: var(--sel); }
+.tabs .box { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: 7px; padding: 2px; margin-left: 8px; }
+.tabs .imp { color: var(--accent); }
+.tabs .cnt { font: 11px var(--mono); margin-left: 4px; color: var(--muted); }
+/* Import screen */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.paste { border: 1px dashed var(--border-strong); border-radius: 8px; padding: 12px; min-height: 110px; color: var(--muted); font-size: 12.5px; white-space: pre-wrap; }
+.imp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--border); font-size: 13px; }
+.imp-row:first-child { border-top: 0; }
+/* Editor + Updates window */
+.editor { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.stripe { height: 3px; }
+.inner { padding: 16px 20px; }
+.latest { display: block; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 10px; cursor: pointer; margin-top: 8px; }
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: grid; place-items: center; padding: 16px; z-index: 5; }
+.dialog { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; width: min(620px, 100%); box-shadow: 0 16px 48px rgba(0,0,0,.25); }
+.dialog-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.dialog-body { padding: 4px 16px 14px; max-height: 70vh; overflow: auto; }
+.inp { width: 100%; border: 1px solid var(--border); background: var(--bg); border-radius: 6px; padding: 6px 9px; outline: 0; }
+.hist { display: grid; grid-template-columns: 96px minmax(0, 1fr) 22px; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.hist:first-of-type { border-top: 0; }
+.hist .d { font: 11.5px var(--mono); color: var(--muted); padding-top: 2px; }
+.hist-new { color: var(--accent); font-size: 10.5px; }
+.hist .x { visibility: hidden; border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 4px; }
+.hist:hover .x { visibility: visible; }
+.hist .x:hover { color: var(--danger); background: var(--hover); }
+.hint { color: var(--faint); font-size: 12px; margin-top: 10px; }
+.kinds-row { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 14px; padding: 12px 14px; border-top: 1px solid var(--border); }
+.kinds-row:first-child { border-top: 0; }
+.kinds-row .preview { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.kinds-row .side { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.kinds-row .side b { color: var(--text); font-weight: 500; }
+.tag { display: inline-block; font-size: 11px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--border-strong); margin-bottom: 4px; }
+.tag.rev { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.tag.auto { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.tag.gone { color: var(--faint); }
+.auto-preview { color: var(--faint); font-size: 12.5px; border: 1px dashed var(--border-strong); border-radius: 6px; padding: 6px 10px; }
+.auto-preview b { color: var(--muted); font-weight: 500; }
+.ghostbtns { display: flex; gap: 4px; }
+.ghostbtns .btn { pointer-events: none; }
+.group-h { font-size: 12px; color: var(--muted); margin: 20px 0 6px; }
+.group-h:first-child { margin-top: 0; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 7px 14px; border-radius: 7px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+.toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"><b>CS</b><span>Auto context mockup</span></div>
+  <div class="seg" id="views">
+    <button data-v="before" class="on">Before: Review</button>
+    <button data-v="after">After: Review</button>
+    <button data-v="kinds">All kinds</button>
+    <button data-v="import">After: Import</button>
+    <button data-v="updates">After: Updates</button>
+  </div>
+  <span class="seglabel">Trace in Review</span>
+  <div class="seg" id="trace">
+    <button data-t="none" class="on">None</button>
+    <button data-t="count">Faint count</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="theme">◐ Theme</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<div class="page"><div id="stage"></div><div class="notes" id="notes"></div></div>
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id)
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('on'), 1900) }
+let view = 'before', trace = 'none', cursor = 0
+
+const P = { launch: { name: 'Q1 launch', color: '#378ADD' }, portal: { name: 'Partner portal', color: '#D85A30' } }
+const SOURCE = { kind: 'meeting', title: 'Partner portal weekly sync', date: 'Dec 16' }
+// Kinds: change = still reviewed; auto = added without review after this change.
+const ALL = [
+  { kind: 'New task', color: 'var(--k-task)', title: 'Send Dana the two API pricing options', project: 'portal', details: 'Dana wants both the per-seat and per-site options before her Thursday call.', meta: 'Due Thu · Asked by Dana Ortiz', review: true },
+  { kind: 'Project context', color: 'var(--k-project-ctx)', owner: { project: 'portal' }, details: 'Launch moved from Feb 3 to Feb 24 so the SSO work can land first. Decided in the Dec 16 sync.', review: false },
+  { kind: 'Status update', color: 'var(--k-task)', title: 'Finalize partner tier definitions', project: 'portal', details: 'Legal approved the Gold and Silver wording; Platinum still open.', review: false, note: 'text only' },
+  { kind: 'Status update', color: 'var(--k-task)', title: 'Partner onboarding checklist', project: 'portal', details: 'Sam needs another week for the security questionnaire.', meta: 'Due Dec 19 → Dec 26', review: true },
+  { kind: 'Person context', color: 'var(--k-person-ctx)', owner: { person: 'Dana Ortiz' }, details: 'Prefers a one-page summary before any pricing call.', meta: 'Role: Partner manager → Director, partner programs', review: false },
+  { kind: 'Looks done', color: 'var(--k-task)', title: 'Book the partner advisory board room', project: 'launch', details: 'Room confirmed for Jan 14.', label: 'Resolution', review: true },
+  { kind: 'Task context', color: 'var(--k-task-ctx)', owner: { task: 'Finalize partner tier definitions' }, details: 'Platinum tier needs a support SLA before legal will sign off.', review: false },
+  { kind: 'New person', color: 'var(--k-person)', person: 'Priya Natarajan', details: 'Owns SSO integration on the platform team.', meta: 'Engineering manager · Starts at 1 star', review: true },
+]
+const autoCount = ALL.filter((s) => !s.review).length
+
+const pchip = (k) => `<span class="pchip"><i style="background:${P[k].color}"></i>${P[k].name}</span>`
+const chip = (s) => `<span class="chip" style="background:color-mix(in srgb, ${s.color} 14%, transparent);color:${s.color}">${s.kind}</span>`
+function body(s) {
+  let head
+  if (s.owner?.project) head = `${pchip(s.owner.project)}<span class="muted">add to context</span>`
+  else if (s.owner?.person) head = `<span class="s-title">${s.owner.person}</span><span class="muted">add to context</span>`
+  else if (s.owner?.task) head = `<span class="s-title">${s.owner.task}</span><span class="muted">add to context</span>`
+  else if (s.person) head = `<span class="s-title">${s.person}</span>`
+  else head = `<span class="s-title">${s.title}</span>${s.project ? pchip(s.project) : ''}`
+  return `<div class="row" style="flex-wrap:wrap">${head}</div>
+    <div class="s-details">${s.label ? `<span class="faint">${s.label}: </span>` : ''}${s.details}</div>
+    ${s.meta ? `<div class="meta">${s.meta}</div>` : ''}`
+}
+
+// Every kind of suggestion, as it shows in Review after this change.
+const K = {
+  task: 'var(--k-task)', reply: 'var(--k-reply)', project: 'var(--k-project)', person: 'var(--k-person)',
+  pctx: 'var(--k-project-ctx)', ppctx: 'var(--k-person-ctx)', tctx: 'var(--k-task-ctx)', ok: 'var(--ok)',
+}
+const KINDS = [
+  { group: 'Tasks', items: [
+    { s: { kind: 'New task', color: K.task, title: 'Send Dana the two API pricing options', project: 'portal', details: 'Dana wants both the per-seat and per-site options before her Thursday call.', meta: 'Due Thu · Asked by Dana Ortiz' },
+      when: 'Something you need to do that isn\'t on your list yet.', accept: 'Creates an open task. Its Notes start with the details.', edit: 'Title, notes, due date, project, asked by', after: 'review' },
+    { s: { kind: 'Needs reply', color: K.reply, title: 'Reply to Sam Lee: security questionnaire owner', project: 'portal', details: 'Sam asked who on our side signs off on the questionnaire.', meta: 'Asked by Sam Lee' },
+      when: 'Someone asked you a direct question and is waiting on your answer.', accept: 'Creates an open task titled "Reply to …".', edit: 'Title, notes, due date, project, asked by', after: 'review' },
+    { s: { kind: 'Waiting on', color: K.task, title: 'Partner onboarding checklist', project: 'portal', details: 'Sam is finishing the security questionnaire.', meta: 'Waiting on Sam Lee' },
+      when: 'An existing task now depends on someone else.', accept: 'Moves the task to Waiting, on that person.', edit: 'Text, waiting on whom', after: 'review' },
+    { s: { kind: 'Waiting on', color: K.task, title: 'Signed partner NDA from Northwind', project: 'portal', details: 'You asked Dana for it in Tuesday\'s email.', meta: 'Waiting on Dana Ortiz' },
+      when: 'You asked someone for something, and it isn\'t a task yet.', accept: 'Creates a new item on Waiting.', edit: 'Title, text, due date, project, asked by, waiting on whom', after: 'review' },
+    { s: { kind: 'Status update', color: K.task, title: 'Partner onboarding checklist', project: 'portal', details: 'Sam needs another week for the security questionnaire.', meta: 'Due Dec 19 → Dec 26' },
+      when: 'Progress on an existing task that also moves its due date.', accept: 'Adds the text to the task\'s Updates and sets the new due date.', edit: 'Text, due date', after: 'review' },
+    { s: { kind: 'Looks done', color: K.task, title: 'Book the partner advisory board room', project: 'launch', details: 'Room confirmed for Jan 14.', label: 'Resolution' },
+      when: 'An open task the import shows is finished.', accept: 'Marks it done, with the details as its resolution.', edit: 'Resolution', after: 'review' },
+    { s: { kind: 'Reply arrived', color: K.ok, title: 'Pricing sign-off from finance', project: 'launch', details: 'Finance approved per-site pricing on Dec 15.', label: 'Resolution', btn: 'Clear it' },
+      when: 'Looks done, on a Waiting item, from an email: the answer came in.', accept: 'Clears it from Waiting (marks it done).', edit: 'Resolution', after: 'review' },
+  ] },
+  { group: 'Projects and people', items: [
+    { s: { kind: 'New project', color: K.project, newProject: 'Partner certification', details: 'Training and a test partners pass before they can sell the premium tier. Starts Q2, owned by Dana.', meta: 'Summary goes into the project\'s Updates · 2 suggestions above link to it' },
+      when: 'A named, ongoing initiative that isn\'t in Projects.', accept: 'Creates the project. Tasks above that link to it can then use it.', edit: 'Name, color, summary', after: 'review' },
+    { s: { kind: 'New person', color: K.person, person: 'Priya Natarajan', personMeta: 'Engineering manager · Contoso', details: 'Owns SSO integration on the platform team.', meta: 'Starts at 1 star · context goes into their Updates' },
+      when: 'Someone you work with who isn\'t in People.', accept: 'Adds them at 1 star, with the details in their Updates.', edit: 'Name, role, company, email, details', after: 'review' },
+  ] },
+  { group: 'Added without review', items: [
+    { auto: 'Adds to <b>Finalize partner tier definitions</b> Updates: "Legal approved the Gold and Silver wording; Platinum still open."', kind: 'Status update', color: K.task,
+      when: 'Progress, a decision, or a lasting fact about an existing task, with no date change.', accept: 'Adds a dated line to the task\'s Updates.', edit: 'Remove the line in Updates (hover ×)', after: 'auto', before: 'Today: in Review' },
+    { auto: 'Adds to <b>Partner portal</b> Updates: "Launch moved from Feb 3 to Feb 24 so the SSO work can land first."', kind: 'Project context', color: K.pctx,
+      when: 'A decision, scope, timeline, or ownership change on a project.', accept: 'Adds a dated line to the project\'s Updates.', edit: 'Remove the line in Updates (hover ×)', after: 'auto', before: 'Today: in Review' },
+    { auto: 'Adds to <b>Dana Ortiz</b> Updates: "Prefers a one-page summary before any pricing call." Role becomes Director, partner programs.', kind: 'Person context', color: K.ppctx,
+      when: 'Something worth remembering about a person, or a new role or company.', accept: 'Adds a dated line to their Updates, and sets role or company when stated.', edit: 'Remove the line in Updates; fix role or company in People', after: 'auto', before: 'Today: in Review' },
+  ] },
+  { group: 'Removed', items: [
+    { gone: true, kind: 'Task context', color: K.tctx,
+      when: 'Was: a lasting fact about a task. Same result as a status update.', accept: 'The AI can no longer suggest it.', edit: 'Ones already waiting in Review still work', after: 'gone' },
+  ] },
+]
+const preview = (s) => {
+  const head = s.newProject ? `<span class="row"><i style="width:8px;height:8px;border-radius:50%;background:#7F77DD;display:inline-block"></i><span class="s-title">${s.newProject}</span></span>`
+    : s.person ? `<span class="row" style="flex-wrap:wrap"><span class="s-title">${s.person}</span><span class="muted">${s.personMeta}</span></span>`
+    : `<span class="row" style="flex-wrap:wrap"><span class="s-title">${s.title}</span>${s.project ? pchip(s.project) : ''}</span>`
+  return `<div>${chip(s)}</div><div style="min-width:0">${head}
+    <div class="s-details">${s.label ? `<span class="faint">${s.label}: </span>` : ''}${s.details}</div>${s.meta ? `<div class="meta">${s.meta}</div>` : ''}</div>
+    <div class="ghostbtns"><button class="btn">${s.btn ?? 'Accept'}</button><button class="btn ghost">Edit</button><button class="btn ghost">Reject</button></div>`
+}
+function kindsView() {
+  const tag = (k) => k.after === 'review' ? '<span class="tag rev">In Review</span>' : k.after === 'auto' ? '<span class="tag auto">Added automatically</span>' : '<span class="tag gone">Removed</span>'
+  return `<div class="head"><h1>Every suggestion kind</h1><span class="muted">after this change</span></div>
+  ${KINDS.map((g) => `<div class="group-h">${g.group}</div><div class="list">${g.items.map((k) => `<div class="kinds-row">
+      ${k.s ? `<div class="preview">${preview(k.s)}</div>`
+        : `<div class="preview"><div>${chip(k)}</div><div class="${k.gone ? 'faint' : 'auto-preview'}" style="${k.gone ? 'text-decoration:line-through' : ''}">${k.auto ?? 'Merged into Status update'}</div><div></div></div>`}
+      <div class="side">${tag(k)}${k.before ? ` <span class="faint" style="font-size:11px">${k.before}</span>` : ''}<div>${k.when}</div><div><b>Accept:</b> ${k.accept}</div><div><b>${k.after === 'review' ? 'Edit:' : k.after === 'gone' ? 'Note:' : 'Undo:'}</b> ${k.edit}</div></div>
+    </div>`).join('')}</div>`).join('')}`
+}
+
+function tabs() {
+  const pending = view === 'before' ? ALL.length : ALL.filter((s) => s.review).length
+  const on = view === 'kinds' ? 'Review' : view === 'import' ? 'Import' : view === 'updates' ? 'Projects' : 'Review'
+  const t = (n) => `<span class="${on === n ? 'on' : ''} ${n === 'Import' ? 'imp' : ''}">${n}${n === 'Review' ? `<span class="cnt">${pending}</span>` : ''}</span>`
+  $('tabs').innerHTML = `${t('Today')}${t('Tasks')}${t('Waiting')}${t('Weekly')}<span class="faint" style="margin:0 4px">|</span>${t('Projects')}${t('People')}<div class="spacer"></div><div class="box">${t('Import')}${t('Review')}</div>`
+}
+
+function review() {
+  const items = view === 'before' ? ALL : ALL.filter((s) => s.review)
+  cursor = Math.min(cursor, items.length - 1)
+  const showCount = view === 'after' && trace === 'count'
+  return `<div class="head"><h1>Review queue</h1><span class="muted">${items.length} suggestions</span><div class="spacer"></div><button class="btn">Import more</button></div>
+  <div class="row" style="margin-bottom:6px">
+    <span class="label">From meeting · <b>${SOURCE.title}</b> · ${SOURCE.date}${showCount ? ` <span class="faint">· ${autoCount} updates added</span>` : ''}</span>
+    <div class="spacer"></div>
+    <button class="btn ghost" style="font-size:12.5px">AI log</button>
+    <button class="btn ghost" style="font-size:12.5px">Reject all ${items.length}</button>
+  </div>
+  <div class="list">${items.map((s, i) => `<div class="r ${i === cursor ? 'sel' : ''}" data-i="${i}">
+      <div>${chip(s)}</div><div style="min-width:0">${body(s)}</div>
+      <div class="row" style="gap:4px"><button class="btn" data-act="Accepted">Accept</button><button class="btn ghost">Edit</button><button class="btn ghost" data-act="Rejected">Reject</button></div>
+    </div>`).join('')}</div>`
+}
+
+function importView() {
+  return `<div class="head"><h1>Import</h1></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><b style="font-weight:600">Paste or drop text</b><div class="spacer"></div><span class="mono muted" style="font-size:12px">Dec 16</span></div>
+    <div class="paste">Partner portal weekly sync, Dec 16\n\nDana: launch moves to Feb 24 so SSO lands first…</div>
+    <div class="row" style="margin-top:10px"><div class="spacer"></div><span class="faint" style="font-size:12px">Sent to Anthropic</span><button class="btn" id="extract" style="background:var(--text);color:var(--bg);border-color:var(--text)">Extract suggestions</button></div>
+  </div>
+  <div class="label" style="margin:22px 0 6px">Recent imports</div>
+  <div class="card" style="padding:4px 14px">
+    <div class="imp-row"><span><b style="font-weight:500">${SOURCE.title}</b> <span class="faint">· Dec 16</span></span><span class="faint mono" style="font-size:12px">4 suggestions · ${autoCount} updates · Claude Opus 5.5</span></div>
+    <div class="imp-row"><span><b style="font-weight:500">Re: SSO timeline</b> <span class="faint">· Dec 15</span></span><span class="faint mono" style="font-size:12px">0 suggestions · 2 updates · Claude Opus 5.5</span></div>
+    <div class="imp-row"><span><b style="font-weight:500">Pricing review notes</b> <span class="faint">· Dec 12</span></span><span class="faint mono" style="font-size:12px">3 suggestions · Claude Opus 5.5</span></div>
+  </div>`
+}
+
+let lines = [
+  { d: 'Dec 16', t: 'Launch moved from Feb 3 to Feb 24 so the SSO work can land first. Decided in the Dec 16 sync.', src: SOURCE.title },
+  { d: 'Dec 9', t: 'Pricing will be per site, not per seat, for the first year.', src: 'Pricing review notes' },
+  { d: 'Dec 2', t: 'Dana is the partner-side owner; Sam covers security.', src: null },
+  { d: 'Nov 25', t: 'Kickoff held; scope is the self-serve portal only, no co-marketing.', src: 'Portal kickoff' },
+]
+function updatesView() {
+  const latest = lines[0]
+  return `<div class="editor"><div class="stripe" style="background:${P.portal.color}"></div><div class="inner">
+    <div class="row"><span style="font-size:17px;font-weight:600">Partner portal</span><div class="spacer"></div><button class="btn sm" id="openU">Updates <span class="mono muted">${lines.length}</span></button></div>
+    ${latest ? `<button class="latest" id="openL"><div class="faint" style="font-size:11.5px">Latest · ${latest.d}${latest.src ? ` · from “${latest.src}”` : ''}</div><div>${latest.t}</div></button>` : ''}
+    <div class="label" style="margin-top:16px">Overview</div>
+    <div class="muted" style="font-size:13px">Self-serve portal for channel partners: tiers, onboarding, and pricing.</div>
+  </div></div>`
+}
+function openUpdates() {
+  $('modal').innerHTML = `<div class="scrim" id="scrim"><div class="dialog">
+    <div class="dialog-head"><span style="width:3px;height:16px;background:${P.portal.color};border-radius:2px"></span><b style="font-weight:600">Partner portal</b><span class="muted">updates · ${lines.length}</span><div class="spacer"></div><button class="btn ghost sm">Edit</button><button class="btn ghost sm" id="closeU">Close</button></div>
+    <div class="dialog-body">
+      <div class="row" style="margin:10px 0 6px"><input class="inp" placeholder="Add an update" /><button class="btn">Add</button></div>
+      ${lines.map((l, i) => `<div class="hist"><span class="d">${l.d}${l.isNew ? '<span class="hist-new"> new</span>' : ''}</span>
+        <div>${l.t}${l.src ? `<div class="faint" style="font-size:11.5px">from “${l.src}”</div>` : ''}</div>
+        <button class="x" data-x="${i}" title="Remove">×</button></div>`).join('')}
+    </div></div></div>`
+  $('scrim').onmousedown = (e) => e.target.id === 'scrim' && closeUpdates()
+  $('closeU').onclick = closeUpdates
+  document.querySelectorAll('[data-x]').forEach((b) => (b.onclick = () => { lines.splice(+b.dataset.x, 1); toast('Update removed'); openUpdates(); render(false) }))
+}
+function closeUpdates() { $('modal').innerHTML = '' }
+
+const NOTES = {
+  before: `<h3>Today</h3><ul>
+    <li>Every context line the AI finds is a Review item. This import has <b>8 suggestions</b>, and 4 of them only add a dated line to Updates or fill in a role.</li>
+    <li>Task context and a status update save the same thing: one dated line in the task's Updates.</li>
+    <li>Switch to <b>After: Review</b> to see the same import with those 4 left out, and <b>All kinds</b> for every suggestion type.</li></ul>`,
+  after: `<h3>What changes in Review</h3><ul>
+    <li>Only items that change something stay: new tasks, replies, projects, and people, Waiting on, Looks done, and status updates that move a due date. This import drops from <b>8 to 4</b>.</li>
+    <li>Added without review: project and person context (including a new role or company), and status updates that don't move a due date.</li>
+    <li>Task context is gone: it saved exactly what a status update saves. Its "Finalize partner tier definitions" line in Before now arrives as a status update, added automatically.</li>
+    <li>If an import has nothing left to review, the Review tab stays hidden, as it does today when the queue is empty.</li>
+    <li><b>Trace</b> (top bar): <b>None</b> shows nothing. <b>Faint count</b> adds "· 4 updates added" in grey next to the import's name, no link, no list. I recommend <b>None</b>: the toast and the Recent imports count already tell you, if you ever look.</li></ul>`,
+  kinds: `<h3>Every kind, after this change</h3><ul>
+    <li>Each row shows the item as it looks in Review, when the AI suggests it, what Accept does, and what you can change with Edit.</li>
+    <li><b>In Review (9 rows, 7 kinds):</b> New task, Needs reply, Waiting on (for a task, or a new item), Status update with a date change, Looks done (shown as Reply arrived for a Waiting item answered by email), New project, and New person.</li>
+    <li><b>Added automatically (3):</b> status updates without a date change, project context, and person context. Undo is the hover × in Updates.</li>
+    <li><b>Removed (1):</b> task context, merged into status updates.</li>
+    <li>Accepting a task linked to a new project or person also creates that project or person, as it does today.</li>
+    <li>Nothing about how the In Review rows look changes in this mockup. Item 1 of #79 (Review is too busy) is a separate pass.</li></ul>`,
+  import: `<h3>Import screen</h3><ul>
+    <li>Click <b>Extract suggestions</b> for the toast. It names both counts: "4 suggestions to review · 4 updates added". When nothing needs review: "4 updates added".</li>
+    <li>Recent imports adds "· N updates" to each row's grey count, only when there were any.</li>
+    <li>Nothing else on this screen changes.</li></ul>`,
+  updates: `<h3>Undo, kept out of the way</h3><ul>
+    <li>Auto-added lines look exactly like accepted ones today: dated, with "from “import title”" under them.</li>
+    <li>Open <b>Updates</b> (or click the Latest card), then hover any line: a grey <b>×</b> appears at the right. Click it to remove that line. No confirm; a toast says "Update removed". Try it.</li>
+    <li>It works on every line, not only AI ones, so it replaces "Edit the whole text to delete one line". Edit stays for rewording.</li>
+    <li>A role or company the AI filled in is fixed the usual way, in the person's editor.</li>
+    <li>Not shown: the AI log lists auto-added lines under what reached the app, so you can still see what the AI added and why.</li></ul>`,
+}
+
+function render(full = true) {
+  tabs()
+  $('stage').innerHTML = view === 'kinds' ? kindsView() : view === 'import' ? importView() : view === 'updates' ? updatesView() : review()
+  $('notes').innerHTML = NOTES[view]
+  $('trace').style.opacity = view === 'after' ? 1 : 0.4
+  document.querySelectorAll('.r').forEach((r) => (r.onclick = (e) => { cursor = +r.dataset.i; if (e.target.dataset.act) toast(e.target.dataset.act); render() }))
+  if ($('extract')) $('extract').onclick = () => toast(`4 suggestions to review · ${autoCount} updates added`)
+  if ($('openU')) $('openU').onclick = openUpdates
+  if ($('openL')) $('openL').onclick = openUpdates
+}
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('#views button').forEach((x) => x.classList.toggle('on', x === b)); view = b.dataset.v; cursor = 0; closeUpdates(); render()
+}))
+document.querySelectorAll('#trace button').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('#trace button').forEach((x) => x.classList.toggle('on', x === b)); trace = b.dataset.t; render()
+}))
+$('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' }
+render()
+</script>
+</body>
+</html>

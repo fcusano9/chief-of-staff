@@ -1,4 +1,4 @@
-// New projects, new people and context suggestions, end to end. A tiny fake Ollama server
+// New projects, new people and context (added without review), end to end. A tiny fake Ollama server
 // answers with canned suggestions, so this also drives the local provider through the real app.
 import { createServer } from 'node:http'
 import { mkdirSync } from 'node:fs'
@@ -72,12 +72,14 @@ try {
   await app.type('Transcript of the dealer training kickoff.')
   await app.key('Enter', { ctrl: true })
   await app.waitFor('[data-suggestion]', 8000)
+  const importToast = (await app.eval(`return document.querySelector('.toast')?.textContent`)) ?? ''
+  check('toast counts both', importToast.includes('to review') && importToast.includes('2 updates added'), importToast)
 
   check('split passes, without extra thinking', thinkSent.length >= 2 && thinkSent.every((t) => t === false), JSON.stringify(thinkSent))
   const labels = await app.eval(`return [...document.querySelectorAll('[data-suggestion] > div:first-child .chip')].map(c => c.textContent)`)
   check(
-    'new projects and people first, then context, then tasks',
-    JSON.stringify(labels) === JSON.stringify(['New project', 'New person', 'Project context', 'Person context', 'New task', 'New task', 'Waiting on']),
+    'new projects and people first, then tasks; context skips Review',
+    JSON.stringify(labels) === JSON.stringify(['New project', 'New person', 'New task', 'New task', 'Waiting on']),
     JSON.stringify(labels),
   )
   const text = (await rows(app)).join('\n')
@@ -86,7 +88,12 @@ try {
   check('tasks show the new project as "(new)"', text.includes('Send course outline to Alex') && text.includes('Dealer training program (new)'))
   check('requester linked to the new person', text.includes('Asked by Alex Rivera (new)'))
   check('new project counts its links', text.includes('3 suggestions below link to it'), (text.match(/\d+ suggestions? below link to it/) ?? [''])[0])
-  check('context names what it adds to', text.includes('Partner portal') && text.includes('Marcus Webb') && text.includes('add to context'))
+  const briefsNow = await app.eval(`
+    const portal = (await window.cos['projects.list']()).find(x => x.name === 'Partner portal')
+    const marcus = (await window.cos['people.list']()).find(x => x.name === 'Marcus Webb')
+    return { portal: (await window.cos['briefs.get']('project', portal.id)).summary, marcus: (await window.cos['briefs.get']('person', marcus.id)).summary }`)
+  check('project context added without review', briefsNow.portal.includes('Training courses will be linked from the portal dashboard'), briefsNow.portal.slice(0, 80))
+  check('person context added without review', briefsNow.marcus.includes('Owns the portal side of dealer training'), briefsNow.marcus.slice(0, 80))
   await app.screenshot(join(shots, 'm2pp-01-review.png'))
   await app.eval(`document.activeElement?.blur()`)
   const toggleTheme = async () => {
@@ -100,7 +107,7 @@ try {
 
   // Accept the first task: its project and person are created with it.
   await app.eval(`document.activeElement?.blur()`)
-  for (let i = 0; i < 4; i++) await app.key('ArrowDown')
+  for (let i = 0; i < 2; i++) await app.key('ArrowDown')
   await app.key('a')
   await app.sleep(600)
   check('toast says what else was created', ((await app.eval(`return document.querySelector('.toast')?.textContent`)) ?? '').includes('with its new project and person'))
@@ -117,13 +124,6 @@ try {
   check('created project and person leave the queue', !after.includes('New project') && !after.includes('New person'))
   check('other tasks now show the real project', after.includes('Pick three pilot dealers') && !after.includes('(new)'))
 
-  // Edit a context suggestion, then accept it.
-  await app.key('ArrowUp'); await app.key('ArrowUp'); await app.key('ArrowUp')
-  await app.sleep(200)
-  await app.clickText('Accept', '[data-suggestion] button')
-  await app.sleep(500)
-  const portalBrief = await app.eval(`const p = (await window.cos['projects.list']()).find(x => x.name === 'Partner portal'); return (await window.cos['briefs.get']('project', p.id)).summary`)
-  check('project context added to the existing brief', portalBrief.includes('Training courses will be linked from the portal dashboard'), portalBrief.slice(0, 80))
   await app.screenshot(join(shots, 'm2pp-02-after-accept.png'))
   check('no renderer errors', app.errors.length === 0, app.errors.join(' | '))
 } catch (e) {

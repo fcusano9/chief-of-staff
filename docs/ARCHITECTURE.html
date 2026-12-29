@@ -2962,8 +2962,8 @@ window.COS_GENERATED = {
        "rows": [
         [
          "The AI only proposes",
-         "Every suggestion waits in Review and changes nothing until the user accepts it. The only exceptions are small, marked, and undoable: &quot;Where this stands&quot; cards and AI priority changes.",
-         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/suggestions.ts\">\u003ccode>src/main/services/suggestions.ts\u003c/code>\u003c/a> · \u003ccode>accept\u003c/code>"
+         "Every suggestion waits in Review and changes nothing until the user accepts it. The only exceptions are small, marked, and undoable: &quot;Where this stands&quot; cards, AI priority changes, and updates that only add a dated line (see Added without review).",
+         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/suggestions.ts\">\u003ccode>src/main/services/suggestions.ts\u003c/code>\u003c/a> · \u003ccode>accept\u003c/code>, \u003ccode>addsWithoutReview\u003c/code>"
         ],
         [
          "Nothing is sent",
@@ -3375,8 +3375,13 @@ window.COS_GENERATED = {
         ],
         [
          "Updates",
-         "Dated lines on every task, project, and person, newest first, such as &quot;Nov 2, 2026: Pricing approved (from “Weekly sync”)&quot;. They come from status updates and context accepted in Review, plus any the user adds.",
+         "Dated lines on every task, project, and person, newest first, such as &quot;Nov 2, 2026: Pricing approved (from “Weekly sync”)&quot;. They come from imports (status updates and context, many added without review), plus any the user adds.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/shared/notes.ts\">\u003ccode>src/shared/notes.ts\u003c/code>\u003c/a>"
+        ],
+        [
+         "Remove an update",
+         "Hovering a line in the Updates window shows ×, which removes that line at once. Edit still changes them all as text.",
+         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/renderer/src/components/UpdatesWindow.tsx\">\u003ccode>src/renderer/src/components/UpdatesWindow.tsx\u003c/code>\u003c/a>"
         ],
         [
          "Latest",
@@ -3452,13 +3457,18 @@ window.COS_GENERATED = {
         ],
         [
          "What happens next",
-         "The selected AI reads the item plus the open tasks, projects, and people (see AI-RULES.md). Suggestions go to Review; status cards and AI priority changes are applied right away. An error is saved on the import and shown there.",
+         "The selected AI reads the item plus the open tasks, projects, and people (see AI-RULES.md). Suggestions go to Review, except updates added without review; status cards and AI priority changes are applied right away. An error is saved on the import and shown there.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/sources.ts\">\u003ccode>src/main/services/sources.ts\u003c/code>\u003c/a> · \u003ccode>extract\u003c/code>"
         ],
         [
          "Run again",
-         "Replaces the import's pending suggestions. Ones already accepted or rejected stay.",
+         "Replaces the import's pending suggestions. Ones already accepted, rejected, or added stay. If the import already added updates without review, everything from the re-run goes to Review, so repeats can be rejected.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/sources.ts\">\u003ccode>src/main/services/sources.ts\u003c/code>\u003c/a> · \u003ccode>extract\u003c/code>"
+        ],
+        [
+         "Added without review",
+         "Project and person context, and status updates that don't move the task's due date, are applied as soon as the import is read and never appear in Review. The import's toast and its Recent imports row count them (&quot;3 updates&quot;). One that can't be applied stays in Review.",
+         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/suggestions.ts\">\u003ccode>src/main/services/suggestions.ts\u003c/code>\u003c/a> · \u003ccode>addsWithoutReview\u003c/code>, \u003ccode>addWithoutReview\u003c/code>"
         ],
         [
          "Review order",
@@ -3487,7 +3497,7 @@ window.COS_GENERATED = {
         ],
         [
          "Status update",
-         "Adds a dated update to the task, and changes the due date if the update gave a new one.",
+         "Adds a dated update to the task, and changes the due date if the update gave a new one. Only one that moves the due date goes to Review.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/suggestions.ts\">\u003ccode>src/main/services/suggestions.ts\u003c/code>\u003c/a> · \u003ccode>accept\u003c/code>"
         ],
         [
@@ -3497,7 +3507,7 @@ window.COS_GENERATED = {
         ],
         [
          "Context",
-         "Adds a dated update to the project, person, or task. For a person it can also fill in their role and company.",
+         "Adds a dated update to the project or person, without review. For a person it can also fill in their role and company. Task context was merged into status updates; any still waiting in Review accept as before.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/suggestions.ts\">\u003ccode>src/main/services/suggestions.ts\u003c/code>\u003c/a> · \u003ccode>accept\u003c/code>"
         ],
         [
@@ -4244,7 +4254,7 @@ window.COS_GENERATED = {
        "rows": [
         [
          "The AI only proposes",
-         "Nothing it writes is sent anywhere, and nothing changes a task without the user, except the small, marked, undoable items noted below (status cards, priority adjustments)."
+         "Nothing it writes is sent anywhere, and nothing changes a task without the user, except the small, marked, undoable items noted below (status cards, priority adjustments, and updates added without review)."
         ],
         [
          "No guessing",
@@ -4367,7 +4377,11 @@ window.COS_GENERATED = {
         ],
         [
          "✅ Output",
-         "Suggestions go to Review: new task, needs reply, status update, mark done, waiting on, new project, new person, context."
+         "Suggestions: new task, needs reply, status update, mark done, waiting on, new project, new person, and context (projects and people only; anything about a task is a status update)."
+        ],
+        [
+         "✅ Added without review",
+         "Project and person context (with any role or company), and status updates that don't move the due date, are added to Updates at once; they're marked with their import's name, and the user removes one with the × in Updates. Everything else waits in Review. If a re-run's import already added updates, all of the re-run's suggestions go to Review, so repeats can be rejected."
         ],
         [
          "✅ Resolution",

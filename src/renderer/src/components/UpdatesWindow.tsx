@@ -38,8 +38,8 @@ export function UpdatesButton({ updates, onOpen }: { updates: string; onOpen: ()
 
 /**
  * Every update about a project, person or task (their context brief's summary), newest first, in
- * a window over the page. The last `newCount` are marked new. Add appends one; Edit changes them
- * all as text.
+ * a window over the page. The last `newCount` are marked new. Add appends one; × (on hover)
+ * removes one; Edit changes them all as text.
  */
 export function UpdatesWindow({
   scope,
@@ -101,6 +101,7 @@ export function UpdatesWindow({
     if (!text) return
     if (await write([...lines, `${noteStamp()}: ${text}`].join('\n'), 'Update added')) setAdding('')
   }
+  const remove = (index: number) => void write(lines.filter((_, i) => i !== index).join('\n'), 'Update removed')
   const saveEdit = async () => {
     if (editing !== null && (await write(editing.trim(), 'Updates saved'))) setEditing(null)
   }
@@ -173,6 +174,9 @@ export function UpdatesWindow({
                       {note.text}
                       {note.source && <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>from “{note.source}”</div>}
                     </div>
+                    <button className="hist-x" aria-label="Remove update" title="Remove" onClick={() => remove(i)}>
+                      ×
+                    </button>
                   </div>
                 ))}
             </>

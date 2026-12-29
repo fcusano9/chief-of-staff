@@ -56,7 +56,7 @@ export class ModelTestService {
       this.db
         .prepare(
           `SELECT s.id, s.title, s.kind, s.imported_at,
-                  (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status = 'accepted') AS accepted
+                  (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status IN ('accepted', 'auto')) AS accepted
            FROM source_items s ORDER BY s.imported_at DESC, s.id DESC LIMIT ?`,
         )
         .all(limit) as Record<string, unknown>[]
@@ -248,7 +248,7 @@ export class ModelTestService {
       .all(testId) as Record<string, unknown>[]
     const imports = this.db
       .prepare(
-        `SELECT s.id, s.title, s.kind, s.imported_at, (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status = 'accepted') AS accepted
+        `SELECT s.id, s.title, s.kind, s.imported_at, (SELECT COUNT(*) FROM suggestions g WHERE g.source_id = s.id AND g.status IN ('accepted', 'auto')) AS accepted
          FROM source_items s WHERE s.id IN (SELECT source_id FROM model_test_runs WHERE test_id = ?) ORDER BY s.imported_at DESC, s.id DESC`,
       )
       .all(testId) as Record<string, unknown>[]

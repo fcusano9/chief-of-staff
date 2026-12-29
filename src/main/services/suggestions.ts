@@ -26,8 +26,20 @@ function toSuggestion(r: Record<string, unknown>): Suggestion {
 }
 
 /**
+ * Suggestions that only add a dated line to Updates skip Review: context on a project or person
+ * (with any role or company), and a status update that doesn't move the task's due date.
+ * `taskDue` is the task's current due date, for a status update.
+ */
+export function addsWithoutReview(kind: SuggestionKind, p: SuggestionPayload, taskDue: string | null | undefined): boolean {
+  if (kind === 'brief_update') return p.briefScope === 'project' || p.briefScope === 'person'
+  if (kind === 'status_update') return !p.dueDate || p.dueDate === taskDue
+  return false
+}
+
+/**
  * The review queue. AI suggestions wait here until the user accepts (optionally after editing)
- * or rejects them. Nothing in the task list changes until a suggestion is accepted.
+ * or rejects them. Nothing in the task list changes until a suggestion is accepted, except the
+ * updates addsWithoutReview lets through, which an import adds at once.
  */
 export class SuggestionService {
   constructor(
@@ -60,6 +72,33 @@ export class SuggestionService {
       const changed = this.db.prepare(`UPDATE suggestions SET status = 'rejected', decided_at = ? WHERE id = ? AND status = 'pending'`).run(nowIso(), id).changes
       // Tasks that linked to a rejected new project or person just lose the link.
       if (changed) this.relink(id, { projectSuggestionId: null }, { requesterSuggestionId: null }, { waitingOnSuggestionId: null })
+    })
+  }
+
+  /**
+   * Adds a pending suggestion at once, without review, if addsWithoutReview allows it, and records
+   * it as 'auto'. Returns false, leaving it pending, when it needs review or can't be applied.
+   */
+  addWithoutReview(id: number): boolean {
+    const row = this.db.prepare(`SELECT kind, payload FROM suggestions WHERE id = ? AND status = 'pending'`).get(id) as Record<string, unknown> | undefined
+    if (!row) return false
+    const kind = row.kind as SuggestionKind
+    const p = JSON.parse(String(row.payload)) as SuggestionPayload
+    const taskDue = kind === 'status_update' && p.taskId ? this.tasks.get(p.taskId)?.dueDate : undefined
+    if (!addsWithoutReview(kind, p, taskDue)) return false
+    // A savepoint, so one that fails leaves nothing half-written, even inside an import's transaction.
+    return transaction(this.db, () => {
+      this.db.exec('SAVEPOINT add_without_review')
+      try {
+        this.accept(id)
+        this.db.prepare(`UPDATE suggestions SET status = 'auto' WHERE id = ?`).run(id)
+        this.db.exec('RELEASE add_without_review')
+        return true
+      } catch {
+        this.db.exec('ROLLBACK TO add_without_review')
+        this.db.exec('RELEASE add_without_review')
+        return false
+      }
     })
   }
 
