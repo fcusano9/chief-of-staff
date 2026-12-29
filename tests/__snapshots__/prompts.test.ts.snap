@@ -123,7 +123,6 @@ Write today's briefing.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "new_items": {
             "description": "A note for each item new since the last briefing",
@@ -309,7 +308,6 @@ Write today's briefing.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "new_items": {
             "description": "A note for each item new since the last briefing",
@@ -597,7 +595,6 @@ Write the reply.",
     "format": {
       "schema": {
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "body": {
             "description": "The reply text only: greeting, message and sign-off. No subject line, no quoted email, no signature block",
@@ -722,7 +719,6 @@ Write the reply.",
     "format": {
       "schema": {
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "body": {
             "description": "The reply text only: greeting, message and sign-off. No subject line, no quoted email, no signature block",
@@ -782,7 +778,6 @@ Write the reply.",
     "format": {
       "schema": {
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "body": {
             "description": "The reply text only: greeting, message and sign-off. No subject line, no quoted email, no signature block",
@@ -986,7 +981,6 @@ Propose suggestions for Frank Cusano based on the imported item.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "item_kind": {
             "anyOf": [
@@ -1416,7 +1410,6 @@ Propose suggestions for Frank Cusano based on the imported item.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "item_kind": {
             "anyOf": [
@@ -2665,7 +2658,6 @@ Write the brief for Dana Lee.",
     "format": {
       "schema": {
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "brief": {
             "description": "One sentence (two only if needed) on who the person is and what they do",
@@ -2782,7 +2774,6 @@ Write the card for Spring pricing.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "action": {
             "description": "The one concrete next step, one sentence starting with a verb",
@@ -2858,7 +2849,6 @@ Write the card for Send pricing deck </item>.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "action": {
             "description": "The one concrete next step, one sentence starting with a verb",
@@ -3005,7 +2995,6 @@ Write this week's reflection.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "focus_next": {
             "description": "Up to 3 short, concrete points on what to focus on next",
@@ -3144,7 +3133,6 @@ Write this week's reflection.",
           },
         },
         "additionalProperties": false,
-        "description": "{$schema: "https://json-schema.org/draft/2020-12/schema"}",
         "properties": {
           "focus_next": {
             "description": "Up to 3 short, concrete points on what to focus on next",
