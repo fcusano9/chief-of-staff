@@ -49,7 +49,7 @@ class Fake implements AiProvider {
     return { reply_all: false, body: '' }
   }
   async writeBriefing() {
-    return { summary: '', priorities: [], nudges: [], new_items: [], priority_changes: [] }
+    return { summary: '', priorities: [], priority_changes: [] }
   }
   async writeWeeklyReflection() {
     return { summary: '', went_well: [], slipped: [], focus_next: [] }

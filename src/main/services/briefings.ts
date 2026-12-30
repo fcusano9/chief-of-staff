@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { type AiCall, type Briefing, type BriefingListItem, type BriefingTrigger, type Task } from '@shared/types'
 import { assembleBriefing, type BriefingInput } from '../ai/briefing'
 import { recentNotes } from '@shared/notes'
-import { BRIEFING_TASKS_SENT, BRIEFING_WAITING_SENT, UPDATES_FOR_AI } from '../ai/limits'
+import { BRIEFING_TASKS_SENT, UPDATES_FOR_AI } from '../ai/limits'
 import type { AiCallRecord, AiProvider } from '../ai/provider'
 import { nowIso, transaction } from '../db'
 import type { TaskService } from './tasks'
@@ -17,11 +17,9 @@ const DAY = 86_400_000
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 /** Whole days from one 'YYYY-MM-DD' to another. */
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY)
-const stamp = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 /**
- * The daily briefing: a short read on the day, written by the AI from the open tasks, the
- * waiting-on list and what's new since the last briefing. Nothing goes to Review and no task is
+ * The daily briefing: a short read on the day, written by the AI from the open tasks. Nothing goes to Review and no task is
  * changed by hand. Besides the briefing it saves each listed task's suggested next action, and any
  * AI priority changes (applied at once, shown on the priority card with Remove). Every briefing is saved.
  *
@@ -95,7 +93,7 @@ export class BriefingService {
     }))
   }
 
-  /** What the AI is given: open tasks, waiting-on items and what's new since the last briefing. */
+  /** What the AI is given: the open tasks. `since` (the previous briefing) is still stored with each one. */
   buildInput(): { input: BriefingInput; since: string } {
     const now = this.now()
     const today = ymd(now)
@@ -106,14 +104,10 @@ export class BriefingService {
     const open = active.filter((t) => t.status !== 'waiting_on')
     const overdue = (t: Task) => (t.dueDate && t.dueDate < today ? daysBetween(t.dueDate, today) : null)
     const sent = open.filter((t, i) => i < BRIEFING_TASKS_SENT || overdue(t))
-    const waiting = this.tasks.listWaiting().slice(0, BRIEFING_WAITING_SENT)
-    const isNew = (t: Task) => t.createdAt > since || (t.status === 'waiting_on' && (t.waitingSince ?? '') > since)
-    const fresh = active.filter(isNew).sort((a, b) => Math.max(+new Date(b.createdAt), +new Date(b.waitingSince ?? 0)) - Math.max(+new Date(a.createdAt), +new Date(a.waitingSince ?? 0)))
     const summaries = new Map(
       (this.db.prepare(`SELECT owner_id, summary FROM context_briefs WHERE scope = 'task'`).all() as Record<string, unknown>[]).map((r) => [Number(r.owner_id), String(r.summary)]),
     )
     const updates = (t: Task) => recentNotes(summaries.get(t.id) ?? '', UPDATES_FOR_AI)
-    const newReviewCount = Number((this.db.prepare(`SELECT COUNT(*) AS n FROM suggestions WHERE status = 'pending' AND created_at > ?`).get(since) as { n: number }).n)
 
     return {
       since,
@@ -121,7 +115,6 @@ export class BriefingService {
         userName: this.userName(),
         today,
         weekday: now.toLocaleDateString('en-US', { weekday: 'long' }),
-        sinceLabel: stamp(since),
         tasks: sent.map((t) => ({
           id: t.id,
           title: t.title,
@@ -137,26 +130,6 @@ export class BriefingService {
           notes: t.notes,
           updates: updates(t),
         })),
-        waiting: waiting.map((t) => ({
-          id: t.id,
-          title: t.title,
-          project: t.project?.name ?? null,
-          projectColor: t.project?.color ?? null,
-          waitingOn: t.waitingOn ?? 'someone',
-          days: Math.max(0, Math.floor((now.getTime() - Date.parse(t.waitingSince ?? t.lastActivityAt)) / DAY)),
-          followUps: t.followUpCount,
-          due: t.dueDate,
-          updates: updates(t),
-        })),
-        newTasks: fresh.map((t) => ({
-          id: t.id,
-          title: t.title,
-          project: t.project?.name ?? null,
-          projectColor: t.project?.color ?? null,
-          waitingOn: t.status === 'waiting_on' ? (t.waitingOn ?? 'someone') : null,
-          fallbackNote: t.status === 'waiting_on' && t.createdAt <= since ? `Now waiting on ${t.waitingOn ?? 'someone'}.` : `Added ${stamp(t.createdAt)}.`,
-        })),
-        newReviewCount,
       },
     }
   }
@@ -199,16 +172,14 @@ export class BriefingService {
 }
 
 function toBriefing(row: Record<string, unknown>): Briefing {
-  const content = JSON.parse(String(row.content)) as Pick<Briefing, 'summary' | 'priorities' | 'nudges' | 'newItems'>
+  // Older briefings also stored Follow up and New; they're no longer shown.
+  const content = JSON.parse(String(row.content)) as Pick<Briefing, 'summary' | 'priorities'>
   return {
     id: Number(row.id),
     createdAt: String(row.created_at),
     trigger: row.started_by as BriefingTrigger,
     writtenBy: String(row.written_by),
-    since: String(row.since),
     summary: content.summary,
     priorities: content.priorities ?? [],
-    nudges: content.nudges ?? [],
-    newItems: content.newItems ?? [],
   }
 }

@@ -48,7 +48,6 @@ The score runs from 0 to 100 and is worked out by the app from three signals. Th
 | Reason line | Up to three reasons, strongest first, such as "Overdue by 2 days, requested by Dana Lee, 2 follow-ups". "Requested by" appears only for 4★ and 5★ people, and "No activity for N days" only after 7 idle days with no follow-ups. With no reasons it says "No deadline or urgency signals", which lists don't show. | `src/shared/priority.ts` · `scorePriority` |
 | Effective priority | A score set by hand wins. Otherwise it's the score plus the AI change (at most ±15), kept within 0 to 100. Every list sorts by it. | `src/shared/types.ts` · `effectivePriority` |
 | Sort order | Highest effective priority first, then the earliest due date, then the oldest task. Waiting lists sort by longest waiting instead. | `src/main/services/tasks.ts` · `listActive` |
-| Urgent | Today's Urgent card counts open and waiting tasks at 80 or more. | `src/main/services/tasks.ts` · `summary` |
 | When it's recomputed | On every save; for every open task at startup and every 30 minutes; when the weights change; and when a person is saved or deleted, since their stars may have changed. | `src/main/index.ts` |
 | Examples (default weights) | Just created, no date, no requester: 19. Due today, asked by a 5★ person: 73. Overdue, 5★, 2 follow-ups: 88. | `src/shared/priority.ts` · `scorePriority` |
 | Worth knowing | A due date 12 or more days away scores lower than no date. A 1★ or 2★ requester scores lower than no requester, and new people start at 1★. See Open questions. | `src/shared/priority.ts` · `scorePriority` |
@@ -62,7 +61,7 @@ The score runs from 0 to 100 and is worked out by the app from three signals. Th
 | Done lists | Newest first, up to 200. Waiting's Done list holds items that were waiting on someone when they were finished. | `src/main/services/tasks.ts` · `listDone` |
 | Search | Tasks and Waiting search the title, notes, and who an item waits (or waited) on. Projects search the name and overview. People search the name, role, company, and brief. | `src/main/services/tasks.ts` · `listActive` |
 | Project chips | One line above Tasks and Waiting: All, then each project with items in the list (most items first, ties by name), then No project, each with its count. The chips filter on screen, so every count is right. | `src/renderer/src/components/ProjectChips.tsx` |
-| Today | Four counts (Urgent, Waiting on, Overdue, Open), the daily briefing, Focus (the 7 highest open tasks), Meetings, and Waiting (the 5 longest waits). | `src/renderer/src/screens/TodayScreen.tsx` |
+| Today | The daily briefing (full width), then Meetings and Waiting (the 5 longest waits). Focus (the 7 highest open tasks) shows only until today's briefing is written, or when its Do next is empty. | `src/renderer/src/screens/TodayScreen.tsx` |
 
 ## Waiting on and follow-ups
 
@@ -181,16 +180,14 @@ The score runs from 0 to 100 and is worked out by the app from three signals. Th
 
 | Rule | Detail | Where |
 |---|---|---|
-| When | Only when the user clicks Write briefing or Refresh, or uses Ctrl+K. A second click while one is being written waits for the same briefing. | `src/main/services/briefings.ts` · `write` |
-| New since | Counts from the last briefing, or the last 24 hours the first time. | `src/main/services/briefings.ts` · `buildInput` |
+| When | Only when the user clicks Write today's briefing or Refresh, or uses Ctrl+K. A second click while one is being written waits for the same briefing. | `src/main/services/briefings.ts` · `write` |
+| Today only | Today shows only a briefing written today. Until one is, the card is just Briefing, History, and Write today's briefing; earlier briefings stay in History. | `src/renderer/src/components/Briefing.tsx` · `BriefingCard` |
 | Do next | Every overdue task first (most overdue first), then the AI's picks, up to 5 in all. | `src/main/ai/briefing.ts` · `assembleBriefing` |
-| Follow up | Up to 3 waiting items the AI picks. | `src/main/ai/briefing.ts` · `assembleBriefing` |
-| New | Up to 8 items added or newly waiting, whether or not the AI wrote about them, plus a line with the number of new Review suggestions. | `src/main/ai/briefing.ts` · `assembleBriefing` |
-| Tags come from the task | Overdue, Due today, Due Mon, Waiting 8 days, New task, and Review are worked out from the task as it was, never by the AI. | `src/renderer/src/components/Briefing.tsx` |
-| Items are real | The AI only picks ids from the lists it's sent; any other id is dropped. | `src/main/ai/briefing.ts` · `assembleBriefing` |
+| Tags come from the task | Overdue, Due today, Due tomorrow, and Due Mon are worked out from the task as it was, never by the AI. | `src/renderer/src/components/Briefing.tsx` |
+| Items are real | The AI only picks ids from the open tasks it's sent; any other id is dropped. | `src/main/ai/briefing.ts` · `assembleBriefing` |
 | What it changes | Nothing goes to Review and no task changes, except each Do next task's status card and any AI priority changes. | `src/main/services/briefings.ts` · `writeNow` |
-| Kept | Every briefing, with titles as they were (History). The AI requests behind the newest 5. | `src/main/services/briefings.ts` |
-| With Basic | Overdue tasks, then the top tasks (at least 4 in all), waits of 5 days or more as nudges, and no next steps. | `src/main/ai/briefing.ts` · `demoBriefing` |
+| Kept | Every briefing, with titles as they were (History). The AI requests behind the newest 5. Older briefings also saved Follow up and New; History no longer shows them. | `src/main/services/briefings.ts` |
+| With Basic | Overdue tasks, then the top tasks (at least 4 in all), and no next steps. | `src/main/ai/briefing.ts` · `demoBriefing` |
 
 ## Weekly review
 

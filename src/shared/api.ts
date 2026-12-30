@@ -53,7 +53,6 @@ import type {
   TaskFilter,
   TaskInput,
   TaskStatus,
-  TodaySummary,
 } from './types'
 
 /**
@@ -72,7 +71,6 @@ export interface Api {
   'tasks.save': (input: TaskInput) => Task
   'tasks.setStatus': (id: number, status: TaskStatus, resolution?: string | null) => Task
   'tasks.delete': (id: number) => void
-  'tasks.summary': () => TodaySummary
   /** The task's card (where it stands and the next step), or null if none has been written. */
   'tasks.nextAction': (taskId: number) => NextAction | null
   /** Asks the selected AI for a new card for an open task, and saves it. Fails with a readable error for Basic. */
@@ -235,7 +233,6 @@ export const API_CHANNELS: ApiChannel[] = [
   'tasks.save',
   'tasks.setStatus',
   'tasks.delete',
-  'tasks.summary',
   'tasks.nextAction',
   'tasks.writeStatus',
   'tasks.dismissNextAction',

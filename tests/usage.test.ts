@@ -42,7 +42,7 @@ class Fake implements AiProvider {
     return this.one(log, { reply_all: false, body: 'Hi.' })
   }
   writeBriefing(_i: unknown, log?: AiCallLog) {
-    return this.one(log, { summary: 'A quiet day.', priorities: [], nudges: [], new_items: [], priority_changes: [] })
+    return this.one(log, { summary: 'A quiet day.', priorities: [], priority_changes: [] })
   }
   writeWeeklyReflection(_i: unknown, log?: AiCallLog) {
     return this.one(log, { summary: 'A quiet week.', went_well: [], slipped: [], focus_next: [] })

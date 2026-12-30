@@ -27,8 +27,6 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 /** "Today, 8:12 AM" or "Tue, Nov 3, 8:05 AM". */
 const when = (iso: string) => `${dayKey(new Date(iso)) === dayKey(new Date()) ? 'Today' : day(iso)}, ${time(iso)}`
-/** "Tue 4:40 PM" for the New line. */
-const sinceLabel = (iso: string) => `${new Date(iso).toLocaleDateString(undefined, { weekday: 'short' })} ${time(iso)}`
 const howStarted = (b: { trigger: string }) => (b.trigger === 'scheduled' ? 'Scheduled' : 'You clicked')
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -39,13 +37,9 @@ const daysUntil = (ymd: string, fromIso: string) => {
   return Math.round((new Date(y!, m! - 1, d!).getTime() - new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime()) / 86_400_000)
 }
 
-type Section = 'do' | 'follow' | 'new'
 /** The status tag on a line, worked out from the task as it was when the briefing was written (not by the AI). */
-function itemTag(item: BriefingItem, section: Section, writtenAt: string): [string, string] | null {
-  if (item.kind === 'review') return ['new', 'Review']
-  if (section === 'new') return ['new', item.kind === 'waiting' ? 'Now waiting' : 'New task']
+function itemTag(item: BriefingItem, writtenAt: string): [string, string] | null {
   if (item.overdueDays) return ['over', `Overdue ${plural(item.overdueDays, 'day')}`]
-  if (item.waitingDays != null) return ['wait', `Waiting ${plural(item.waitingDays, 'day')}`]
   if (!item.due) return null
   const n = daysUntil(item.due, writtenAt)
   if (n <= 0) return ['due', 'Due today']
@@ -55,67 +49,42 @@ function itemTag(item: BriefingItem, section: Section, writtenAt: string): [stri
   return n < 7 ? ['due', `Due ${date.toLocaleDateString(undefined, { weekday: 'short' })}`] : ['wait', `Due ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`]
 }
 
-function Tag({ item, section, writtenAt }: { item: BriefingItem; section: Section; writtenAt: string }) {
-  const tag = itemTag(item, section, writtenAt)
+function Tag({ item, writtenAt }: { item: BriefingItem; writtenAt: string }) {
+  const tag = itemTag(item, writtenAt)
   return tag ? <span className={`b-tag ${tag[0]}`}>{tag[1]}</span> : null
 }
 
 const Dot = ({ item }: { item: BriefingItem }) => <span className="b-dot" style={{ background: item.projectColor ?? 'var(--border-strong)' }} />
 
 /**
- * Do next leads, one line per task: the suggested next step, then the task, its project color and
- * status tag. Follow up and New are just names and tags. The AI's notes show on hover. Empty
- * sections stay, with a line saying there's nothing there.
+ * Do next, one line per task: the suggested next step, then the task, its project color and
+ * status tag. The AI's notes show on hover.
  */
-function Sections({ briefing, columns, onOpen }: { briefing: Briefing; columns: boolean; onOpen: (item: BriefingItem) => void }) {
+function Sections({ briefing, onOpen }: { briefing: Briefing; onOpen: (item: BriefingItem) => void }) {
   const at = briefing.createdAt
   const hover = (item: BriefingItem) => [item.nextAction && item.title, item.note].filter(Boolean).join(' — ')
-  const small = (name: string, section: Section, sub: string | null, items: BriefingItem[], none: string) => (
-    <div className="b-sec" data-section={name}>
+  return (
+    <div className="b-sec" data-section="Do next">
       <div className="b-sec-h">
-        {name} {items.length > 0 && <span className="n">{items.length}</span>}
-        {sub && <span className="faint">{sub}</span>}
+        Do next {briefing.priorities.length > 0 && <span className="n">{briefing.priorities.length}</span>}
       </div>
-      {items.map((item, i) => (
-        <button key={`${item.taskId}-${i}`} className="b-item" title={item.note} onClick={() => onOpen(item)}>
-          <Tag item={item} section={section} writtenAt={at} />
-          <span className="t">
-            {item.title}
-            {item.who && <span className="muted"> · {item.who}</span>}
+      {briefing.priorities.map((item, i) => (
+        <button key={`${item.taskId}-${i}`} className="b-do" title={hover(item)} onClick={() => onOpen(item)}>
+          <span className="b-num">{i + 1}</span>
+          <span className="b-act">{item.nextAction || item.title}</span>
+          <span className="b-sub">
+            <Dot item={item} />
+            {item.nextAction && <span className="b-ttl">{item.title}</span>}
+            <Tag item={item} writtenAt={at} />
           </span>
         </button>
       ))}
-      {items.length === 0 && <div className="b-none">{none}</div>}
+      {briefing.priorities.length === 0 && <div className="b-none">Nothing is due or overdue. Your Focus list below is still in priority order.</div>}
     </div>
-  )
-  return (
-    <>
-      <div className="b-sec" data-section="Do next">
-        <div className="b-sec-h">
-          Do next {briefing.priorities.length > 0 && <span className="n">{briefing.priorities.length}</span>}
-        </div>
-        {briefing.priorities.map((item, i) => (
-          <button key={`${item.taskId}-${i}`} className="b-do" title={hover(item)} onClick={() => onOpen(item)}>
-            <span className="b-num">{i + 1}</span>
-            <span className="b-act">{item.nextAction || item.title}</span>
-            <span className="b-sub">
-              <Dot item={item} />
-              {item.nextAction && <span className="b-ttl">{item.title}</span>}
-              <Tag item={item} section="do" writtenAt={at} />
-            </span>
-          </button>
-        ))}
-        {briefing.priorities.length === 0 && <div className="b-none">Nothing is due or overdue. Your Focus list below is still in priority order.</div>}
-      </div>
-      <div className={columns ? 'b-cols' : undefined}>
-        {small('Follow up', 'follow', null, briefing.nudges, 'No one needs a follow-up.')}
-        {small('New', 'new', `since ${sinceLabel(briefing.since)}`, briefing.newItems, 'Nothing new since your last briefing.')}
-      </div>
-    </>
   )
 }
 
-/** Opens what a briefing line is about: its task, or Review. */
+/** Opens the task a briefing line is about (older briefings may also have a Review line). */
 function useOpenItem() {
   const { openTask, go, toast } = useApp()
   return useCallback(
@@ -130,11 +99,12 @@ function useOpenItem() {
 }
 
 /**
- * The daily briefing on Today: a one-line summary, then Do next, Follow up and New, written by
- * the AI only when the user clicks. Each one is saved; History shows earlier ones.
+ * The daily briefing on Today: a one-line summary, then Do next, written by the AI only when the
+ * user clicks. Only today's shows; earlier ones are in History. `onFocus` says whether Today should
+ * show its Focus list: when there's no briefing today, or today's Do next is empty.
  */
-export function BriefingCard() {
-  const { go, toast, reviewCount, version } = useApp()
+export function BriefingCard({ onFocus }: { onFocus?: (show: boolean) => void }) {
+  const { toast, version } = useApp()
   const [briefing, setBriefing] = useState<Briefing | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -166,61 +136,49 @@ export function BriefingCard() {
     return () => window.removeEventListener(BRIEFING_STARTED, onStart)
   }, [write])
 
+  const today = briefing && daysAgo(briefing.createdAt) === 0 ? briefing : null
+  useEffect(() => {
+    if (briefing !== undefined) onFocus?.(!today || today.priorities.length === 0)
+  }, [briefing, today, onFocus])
+
   if (briefing === undefined) return null
-  const age = briefing ? daysAgo(briefing.createdAt) : 0
   const button = busy ? (
     <button className="btn sm" disabled>
       <span className="spin" /> Writing…
     </button>
   ) : (
-    <button className={`btn sm ${!briefing || age > 0 ? 'primary' : ''}`} onClick={() => void write()}>
-      {error ? 'Try again' : !briefing ? 'Write briefing' : age > 0 ? "Write today's" : 'Refresh'}
+    <button className={`btn sm ${!today ? 'primary' : ''}`} onClick={() => void write()}>
+      {error ? 'Try again' : !today ? "Write today's briefing" : 'Refresh'}
     </button>
   )
 
   return (
     <div className="ai" data-briefing>
-      <div className="row" style={{ gap: 6, marginBottom: 2 }}>
+      <div className="row" style={{ gap: 6, marginBottom: today ? 2 : 0 }}>
         <span style={{ color: 'var(--accent)' }}>✦</span>
         <b style={{ fontWeight: 500 }}>Briefing</b>
-        {briefing && <span className="faint" style={{ fontSize: 'var(--fs-xs)' }}>· {when(briefing.createdAt)}</span>}
+        {today && <span className="faint" style={{ fontSize: 'var(--fs-xs)' }}>· {when(today.createdAt)}</span>}
         <div className="spacer" />
         {briefing && (
           <button className="btn ghost sm" onClick={() => setHistory(true)}>
             History
           </button>
         )}
-        {briefing && button}
+        {button}
       </div>
 
       {error && (
         <div className="b-error">
           Couldn't write the briefing: {error}
-          {briefing ? ' Your last briefing is below.' : ''}
+          {today ? " Today's briefing is below." : ''}
         </div>
       )}
 
-      {!briefing ? (
+      {today && (
         <>
-          <div className="muted" style={{ lineHeight: 1.6, margin: '4px 0 8px' }}>
-            Get a short read on today: your top priorities, who to chase, and what's new.
-          </div>
-          {button}
+          <div className="b-summary">{today.summary}</div>
+          <Sections briefing={today} onOpen={(item) => void open(item)} />
         </>
-      ) : (
-        <>
-          {age > 0 && <div className="b-stale">From {age === 1 ? 'yesterday' : day(briefing.createdAt)} · things may have changed since</div>}
-          <div className="b-summary">{briefing.summary}</div>
-          <Sections briefing={briefing} columns onOpen={(item) => void open(item)} />
-        </>
-      )}
-
-      {reviewCount > 0 && (
-        <div className="row" style={{ marginTop: 10 }}>
-          <button className="btn sm" onClick={() => go('review')}>
-            Review suggestions <span className="mono muted">{reviewCount}</span>
-          </button>
-        </div>
       )}
 
       {history && briefing && <BriefingHistory latestId={briefing.id} onClose={() => setHistory(false)} />}
@@ -305,7 +263,6 @@ function BriefingHistory({ latestId, onClose }: { latestId: number; onClose: () 
                     </div>
                     <Sections
                       briefing={briefing}
-                      columns={false}
                       onOpen={(item) => {
                         onClose()
                         void open(item)

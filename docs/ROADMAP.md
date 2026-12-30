@@ -35,7 +35,7 @@ The app is for people who track work in Microsoft To Do and OneNote and use M365
 
 ## Milestone 3: priorities and briefings
 
-- ✅ **Daily briefing** on Today, when the user clicks: a summary, Do next, Follow up, and New, with every briefing kept in History.
+- ✅ **Daily briefing** on Today, when the user clicks: a summary and Do next, with every briefing kept in History. Follow up and New were removed in #89, and Today shows only a briefing written that day.
 - ✅ **"Where this stands" and next step** on task and project cards. Tried on made-up demo data on Nov 5: specific with all three Claude models, weak with gpt-oss:20b (see AI-RULES.md, "How the AI has done in tests").
 - ✅ **AI priority adjustment** (±15, with a reason), written with a briefing or an import. Same Nov 5 test: sensible with Claude; gpt-oss:20b made no changes.
 - ✅ **Weekly review:** each week's Completed, New, Slipping, and Waiting on, plus an AI reflection for the user.

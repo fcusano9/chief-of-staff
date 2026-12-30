@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Today cleanup</title>
+<style>
+:root {
+  --bg: #fafafa; --surface: #fff; --hover: #f2f2f3; --sel: #ebebee;
+  --border: #e7e7ea; --border-strong: #d4d4d8; --text: #18181b; --muted: #71717a; --faint: #a1a1aa;
+  --accent: #5b5bd6; --accent-bg: #ededfc; --danger: #d93a3a; --warn: #b7791f; --ok: #2f855a;
+  --font: Inter, system-ui, sans-serif; --mono: ui-monospace, 'JetBrains Mono', monospace;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #0d0d10; --surface: #131317; --hover: #1c1c22; --sel: #24242c;
+  --border: #25252c; --border-strong: #33333c; --text: #ececf0; --muted: #8d8d98; --faint: #5c5c66;
+  --accent: #8b8bf5; --accent-bg: #25254a; --danger: #f26d6d; --warn: #e0a84a; --ok: #5cc28c; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13.5px/1.55 var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.top { display: flex; align-items: center; gap: 8px; padding: 6px 16px; min-height: 44px; flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--surface); }
+.logo { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: 10px; white-space: nowrap; }
+.logo b { width: 20px; height: 20px; border-radius: 6px; background: var(--text); color: var(--bg); display: grid; place-items: center; font-size: 10px; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; flex: none; }
+.seg button { border: 0; background: var(--surface); padding: 3px 12px; cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--sel); color: var(--text); }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 0 16px; height: 40px; border-bottom: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+.tabs span { padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+.tabs span.on { color: var(--text); background: var(--sel); }
+.tabs .box { display: flex; gap: 2px; border: 1px solid var(--border); border-radius: 7px; padding: 2px; margin-left: 8px; }
+.tabs .imp { color: var(--accent); }
+.tabs .cnt { font: 11px var(--mono); margin-left: 4px; color: var(--muted); }
+.btn { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 6px; padding: 4px 11px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+.btn.sm { font-size: 12.5px; padding: 2px 9px; }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); padding: 2px 6px; }
+.btn.ghost:hover { color: var(--text); background: var(--hover); }
+.page { max-width: 1100px; margin: 0 auto; padding: 22px 16px 60px; }
+.head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.head h1 { font-size: 19px; margin: 0; }
+.row { display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--muted); } .faint { color: var(--faint); } .mono { font-family: var(--mono); }
+.grid { display: grid; gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.label { color: var(--muted); font-size: 12.5px; }
+.stat { font: 600 22px var(--mono); }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.list { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.tr { display: grid; grid-template-columns: 4px 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 12px 7px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.tr:first-child { border-top: 0; }
+.tr:hover { background: var(--hover); }
+.tr .stripe { align-self: stretch; }
+.tr .score { font: 600 13px var(--mono); text-align: right; }
+.s-hi { color: var(--danger); } .s-mid { color: var(--warn); } .s-lo { color: var(--muted); }
+.tr .ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.pchip i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+/* Briefing (as in styles.css) */
+.ai { background: color-mix(in srgb, var(--accent-bg) 45%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); border-radius: 10px; padding: 12px 16px; }
+.b-summary { font-size: 14.5px; line-height: 1.55; margin-top: 2px; }
+.b-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 22px; }
+.b-sec { margin-top: 10px; min-width: 0; }
+.b-sec-h { display: flex; gap: 6px; align-items: baseline; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.b-sec-h .n { font: 500 11.5px var(--mono); color: var(--faint); }
+.b-do { display: grid; grid-template-columns: 20px auto minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; text-align: left; border: 0; border-top: 1px solid color-mix(in srgb, var(--accent) 16%, transparent); background: none; padding: 5px 6px; cursor: pointer; }
+.b-sec-h + .b-do { border-top: 0; }
+.b-do:hover { background: color-mix(in srgb, var(--accent-bg) 70%, transparent); border-radius: 5px; }
+.b-num { font: 600 11.5px var(--mono); color: var(--accent); background: var(--accent-bg); border-radius: 5px; height: 20px; display: grid; place-items: center; }
+.b-act { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
+.b-sub { display: flex; gap: 6px; align-items: center; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.b-ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.b-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.b-item { display: flex; gap: 8px; align-items: center; width: calc(100% + 12px); text-align: left; border: 0; background: none; padding: 3px 6px; margin: 0 -6px; border-radius: 5px; cursor: pointer; }
+.b-item:hover { background: color-mix(in srgb, var(--accent-bg) 70%, transparent); }
+.b-item .t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-tag { flex: none; font-size: 11.5px; font-weight: 500; border-radius: 4px; padding: 0 6px; white-space: nowrap; line-height: 1.6; }
+.b-tag.over { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.b-tag.due { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.b-tag.wait { color: var(--muted); background: var(--sel); }
+.b-tag.new { color: var(--accent); background: var(--accent-bg); }
+.b-stale { display: inline-block; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; margin: 6px 0 2px; }
+.m-row { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; padding: 3px 0; }
+.m-row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-row.now .mono { color: var(--accent); }
+.w-row { display: flex; gap: 8px; padding: 3px 0; cursor: pointer; }
+.w-row .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gone { outline: 2px dashed color-mix(in srgb, var(--danger) 60%, transparent); outline-offset: 3px; border-radius: 10px; position: relative; }
+.gone-l { position: absolute; top: -10px; right: 8px; background: var(--danger); color: #fff; font-size: 10.5px; padding: 0 6px; border-radius: 4px; }
+.notes { margin-top: 26px; border: 1px dashed var(--border-strong); border-radius: 8px; padding: 12px 18px; color: var(--muted); }
+.notes h3 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+.notes li { margin: 4px 0; }
+.notes b { color: var(--text); font-weight: 500; }
+.notes .q { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"><b>CS</b><span>Today cleanup mockup</span></div>
+  <div class="seg" id="views">
+    <button data-v="before" class="on">Before</button>
+    <button data-v="after">After: briefing today</button>
+    <button data-v="none">After: no briefing today</button>
+  </div>
+  <label class="row muted" style="font-size:12.5px;margin-left:8px"><input type="checkbox" id="marks" checked /> Mark what goes</label>
+  <div class="spacer"></div>
+  <button class="btn ghost" id="theme">◐ Theme</button>
+</div>
+<div class="tabs"><span class="on">Today</span><span>Tasks</span><span>Waiting</span><span>Weekly</span><span class="faint" style="margin:0 4px">|</span><span>Projects</span><span>People</span><div class="spacer"></div><div class="box"><span class="imp">Import</span><span>Review<span class="cnt">3</span></span></div></div>
+<div class="page"><div id="stage"></div><div class="notes" id="notes"></div></div>
+<script>
+const $ = (id) => document.getElementById(id)
+let view = 'before', marks = true
+
+const P = { portal: '#D85A30', launch: '#378ADD', pricing: '#1D9E75' }
+const DO = [
+  { act: 'Send Dana the two API pricing options', task: 'API pricing options', color: P.pricing, tag: ['over', 'Overdue'] },
+  { act: 'Confirm the room booking with facilities', task: 'Partner advisory board', color: P.launch, tag: ['due', 'Due today'] },
+  { act: 'Send the pilot dealer shortlist to Dana', task: 'Pick three pilot dealers', color: P.launch, tag: null },
+  { act: 'Draft the Platinum tier SLA', task: 'Finalize partner tier definitions', color: P.portal, tag: ['due', 'Due Thu'] },
+]
+const FOLLOW = [['wait', 'Waiting 8 days', 'Security questionnaire', 'Sam Lee'], ['wait', 'Waiting 5 days', 'Signed NDA from Northwind', 'Dana Ortiz']]
+const NEW = [['new', 'New task', 'Send Dana the two API pricing options', null], ['new', 'Now waiting', 'Signed NDA from Northwind', 'Dana Ortiz'], ['new', 'New task', 'Pick three pilot dealers', null]]
+const FOCUS = [
+  [82, 's-hi', 'API pricing options', P.pricing, 'Overdue 2d'],
+  [71, 's-hi', 'Partner advisory board', P.launch, 'Due today'],
+  [64, 's-mid', 'Finalize partner tier definitions', P.portal, 'Due Thu'],
+  [52, 's-mid', 'Pick three pilot dealers', P.launch, ''],
+  [44, 's-lo', 'Q1 roadmap slides', P.launch, 'Due Jan 9'],
+  [38, 's-lo', 'Dealer FAQ for firmware 3.2', null, ''],
+  [31, 's-lo', 'Review SOW from Northside AV', null, ''],
+]
+const MEET = [['9:30 AM', 'Partner portal weekly sync', true], ['11:00 AM', 'Pricing review with finance', false], ['2:00 PM', '1:1 with Dana', false]]
+const WAIT = [['Security questionnaire', 'Sam Lee', 8], ['Signed NDA from Northwind', 'Dana Ortiz', 5], ['Pricing sign-off', 'Finance', 2]]
+
+const gone = (html, label) => marks && view === 'before' ? `<div class="gone"><span class="gone-l">${label}</span>${html}</div>` : html
+const tiles = () => gone(`<div class="grid" style="grid-template-columns:repeat(4,1fr)">${[['Urgent', 2, 'var(--danger)'], ['Overdue', 1, 'var(--warn)'], ['Waiting on', 3, 'var(--text)'], ['Open', 14, 'var(--text)']]
+  .map(([l, n, c]) => `<div class="card"><div class="label">${l}</div><div class="stat" style="color:${c}">${n}</div></div>`).join('')}</div>`, 'Removed')
+const small = (name, items, sub) => `<div class="b-sec"><div class="b-sec-h">${name} <span class="n">${items.length}</span>${sub ? `<span class="faint" style="font-size:11.5px">${sub}</span>` : ''}</div>
+  ${items.map(([c, l, t, who]) => `<button class="b-item"><span class="b-tag ${c}">${l}</span><span class="t">${t}${who ? `<span class="muted"> · ${who}</span>` : ''}</span></button>`).join('')}</div>`
+
+function briefing({ stale = false } = {}) {
+  const head = `<div class="row" style="gap:6px;margin-bottom:2px"><span style="color:var(--accent)">✦</span><b style="font-weight:500">Briefing</b>
+    <span class="faint" style="font-size:11.5px">· ${stale ? 'Mon 8:12 AM' : 'Today 8:12 AM'}</span><div class="spacer"></div>
+    <button class="btn ghost sm">History</button><button class="btn sm ${stale ? 'primary' : ''}">${stale ? "Write today's" : 'Refresh'}</button></div>`
+  // No briefing today: nothing from an earlier one shows; History still has them.
+  if (stale) return `<div class="ai"><div class="row" style="gap:6px"><span style="color:var(--accent)">✦</span><b style="font-weight:500">Briefing</b><div class="spacer"></div><button class="btn ghost sm">History</button><button class="btn sm primary">Write today's briefing</button></div></div>`
+  const doNext = `<div class="b-sec"><div class="b-sec-h">Do next <span class="n">${DO.length}</span></div>
+    ${DO.map((d, i) => `<button class="b-do"><span class="b-num">${i + 1}</span><span class="b-act">${d.act}</span><span class="b-sub"><span class="b-dot" style="background:${d.color}"></span><span class="b-ttl">${d.task}</span>${d.tag ? `<span class="b-tag ${d.tag[0]}">${d.tag[1]}</span>` : ''}</span></button>`).join('')}</div>`
+  const extras = view === 'before' ? gone(`<div class="b-cols">${small('Follow up', FOLLOW)}${small('New', NEW, 'since yesterday 5:40 PM')}</div>`, 'Removed (#73)') : ''
+  const review = view === 'before' ? gone(`<div class="row" style="margin-top:10px"><button class="btn sm">Review suggestions <span class="mono muted">3</span></button></div>`, 'Removed') : ''
+  return `<div class="ai">${head}
+    <div class="b-summary">Pricing is the day's thread: Dana needs the API options before her 2 PM, and finance reviews margins at 11.</div>
+    ${doNext}${extras}${review}</div>`
+}
+function noBriefing() {
+  return `<div class="ai"><div class="row" style="gap:6px"><span style="color:var(--accent)">✦</span><b style="font-weight:500">Briefing</b><div class="spacer"></div><button class="btn sm primary">Write briefing</button></div></div>`
+}
+const focus = () => `<div><h2>Focus · highest priority first</h2><div class="list">${FOCUS.map(([s, c, t, color, meta]) => `<div class="tr"><span class="stripe" style="background:${color ?? 'var(--border-strong)'}"></span><span class="score ${c}">${s}</span><span class="ttl">${t}</span><span class="meta">${meta}</span></div>`).join('')}</div></div>`
+const meetings = () => `<div class="card"><div class="row" style="margin-bottom:6px"><span class="label">Meetings today</span></div>${MEET.map(([t, n, now]) => `<div class="m-row ${now ? 'now' : ''}"><span class="mono muted" style="font-size:12px">${t}</span><span class="t">${n}</span></div>`).join('')}</div>`
+const waiting = () => `<div class="card"><div class="row" style="margin-bottom:6px"><span class="label">Waiting on others</span><div class="spacer"></div><button class="btn ghost" style="font-size:12.5px">All →</button></div>
+  ${WAIT.map(([t, who, d]) => `<div class="w-row"><span class="t">${t}</span><span class="muted">${who}</span><span class="mono ${d > 5 ? 's-mid' : 'muted'}" style="width:30px;text-align:right">${d}d</span></div>`).join('')}</div>`
+
+function render() {
+  const head = `<div class="head"><h1>Good morning, Frank</h1><span class="muted">Tuesday, December 29</span><div class="spacer"></div><button class="btn primary">New task</button></div>`
+  let body
+  if (view === 'before') {
+    body = `${tiles()}<div style="margin:14px 0">${briefing()}</div>
+      <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">${gone(focus(), 'Shown only without a briefing today')}<div class="grid" style="align-content:start">${meetings()}${waiting()}</div></div>`
+  } else if (view === 'after') {
+    body = `<div style="margin-bottom:14px">${briefing()}</div><div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">${meetings()}${waiting()}</div>`
+  } else {
+    body = `<div style="margin-bottom:14px">${briefing({ stale: true })}</div><div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">${focus()}<div class="grid" style="align-content:start">${meetings()}${waiting()}</div></div>`
+  }
+  $('stage').innerHTML = head + body
+  $('notes').innerHTML = NOTES[view]
+}
+
+const NOTES = {
+  before: `<h3>Today, as it is now</h3><ul>
+    <li>Two places say what to do next (the briefing's Do next and the Focus list), and three cover waiting (the Waiting tile, the briefing's Follow up, and the Waiting card).</li>
+    <li>With <b>Mark what goes</b> on, red outlines show what the cleanup removes or hides.</li></ul>`,
+  after: `<h3>After, with today's briefing written</h3><ul>
+    <li><b>Removed:</b> the four count tiles (the Tasks tab's Overdue and This week groups, and the Waiting tab, show the same), the briefing's Follow up and New (#73), and the Review suggestions button (the Review tab already shows its count).</li>
+    <li><b>Hidden:</b> the Focus list, because Do next already picks what to work on. The briefing stays full width; Meetings and the Waiting card sit side by side below it.</li>
+    <li><b>Kept:</b> the summary line, Do next, History, Refresh, Meetings, and the Waiting card.</li>
+    <li>Do next only picks open tasks, so waiting items leave the briefing with Follow up. Who to chase stays on the Waiting card, where anything waiting more than 5 days shows its days in amber (Sam, 8 days, here).</li>
+    <li>The briefing's AI is no longer asked for Follow up or New, so its answer gets a little shorter and cheaper.</li>
+    <li>If today's briefing has nothing in Do next, Focus shows under it, as it does now.</li></ul>`,
+  none: `<h3>After, with no briefing today</h3><ul>
+    <li>No earlier briefing shows on Today: until today's is written, the card is just "Briefing", History, and <b>Write today's briefing</b>. Earlier ones stay in History.</li>
+    <li>Focus shows in the left column below it, so Today is never empty. Writing the briefing replaces it.</li>
+    <li>With no briefing ever written, History is left out. The sentence explaining the briefing ("Get a short read on today…") goes, since it lists sections that no longer exist.</li></ul>`,
+}
+
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => { document.querySelectorAll('#views button').forEach((x) => x.classList.toggle('on', x === b)); view = b.dataset.v; render() }))
+$('marks').onchange = (e) => { marks = e.target.checked; render() }
+$('theme').onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark' }
+render()
+</script>
+</body>
+</html>

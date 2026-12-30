@@ -1,8 +1,9 @@
-// Daily briefing on Today: none yet, Write briefing, Do next (overdue first), Follow up and New, opening a task,
-// Refresh, the Review button, History with the AI log, the palette command, empty sections, and an AI failure.
+// Daily briefing on Today: none yet, Write today's briefing, Do next (overdue first) replacing Focus, opening a task,
+// Refresh, History with the AI log, the palette command, an empty Do next, an earlier day's briefing hidden, and an AI failure.
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { launch } from './cdp.mjs'
 
 const here = import.meta.dirname
@@ -14,7 +15,7 @@ const results = []
 const check = (name, ok, detail = '') => results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`)
 const card = (app) => app.eval(`return document.querySelector('[data-briefing]')?.textContent ?? ''`)
 const section = (app, name) =>
-  app.eval(`const s = document.querySelector('[data-briefing] [data-section="${name}"]'); return s ? [...s.querySelectorAll('.b-do, .b-item')].map(b => b.textContent) : null`)
+  app.eval(`const s = document.querySelector('[data-briefing] [data-section="${name}"]'); return s ? [...s.querySelectorAll('.b-do')].map(b => b.textContent) : null`)
 const waitForText = async (app, text, ms = 8000) => {
   for (let t = 0; t < ms; t += 200) {
     if ((await card(app)).includes(text)) return true
@@ -27,15 +28,17 @@ let app = await launch({ appDir, dataDir })
 try {
   // Today with no briefing yet.
   await app.waitFor('[data-briefing]')
-  check('no briefing yet: invites you to write one', (await card(app)).includes('Get a short read on today') && (await card(app)).includes('Write briefing'))
-  check('no Import button or data note on the card', !/Import|Anthropic|sent anywhere/.test(await card(app)), await card(app))
+  const focusShown = () => app.eval(`return [...document.querySelectorAll('h2')].some(h => h.textContent.startsWith('Focus'))`)
+  check('no briefing yet: just the title and Write today\'s briefing', (await card(app)) === "✦BriefingWrite today's briefing", await card(app))
+  check('no count tiles on Today', !(await app.eval(`return document.querySelector('.page').textContent`)).includes('Urgent'))
   check('briefing sits above Focus, full width', await app.eval(`const b = document.querySelector('[data-briefing]').getBoundingClientRect(); const f = [...document.querySelectorAll('h2')].find(h => h.textContent.startsWith('Focus')).getBoundingClientRect(); return b.bottom <= f.top && b.width > f.width * 1.3`))
 
-  // Every section empty.
-  await app.clickText('Write briefing', '[data-briefing] button')
+  // Nothing due: Do next is empty and Focus stays.
+  await app.clickText("Write today's briefing", '[data-briefing] button')
   check('quiet day: briefing written', await waitForText(app, 'A quiet day'))
   const empties = await app.eval(`return [...document.querySelectorAll('[data-briefing] .b-none')].map(e => e.textContent)`)
-  check('quiet day: three sections stay, each says it is empty', JSON.stringify(empties) === JSON.stringify(['Nothing is due or overdue. Your Focus list below is still in priority order.', 'No one needs a follow-up.', 'Nothing new since your last briefing.']), JSON.stringify(empties))
+  check('quiet day: Do next says it is empty', JSON.stringify(empties) === JSON.stringify(['Nothing is due or overdue. Your Focus list below is still in priority order.']), JSON.stringify(empties))
+  check('quiet day: Focus still shows', await focusShown())
   await app.screenshot(join(shots, 'briefing-01-quiet.png'))
 
   // Tasks: one overdue, one due today, one waiting 9 days, then a Review suggestion.
@@ -61,13 +64,10 @@ try {
   check('overdue tag is red', await app.eval(`return !!document.querySelector('[data-section="Do next"] .b-do .b-tag.over')`))
   check('due-today task in Do next, tagged Due today', top?.some((t) => t.includes('Roadmap slides') && t.includes('Due today')), JSON.stringify(top))
   check('Do next is one line per task', await app.eval(`return [...document.querySelectorAll('[data-section="Do next"] .b-do')].every(b => b.getBoundingClientRect().height < 40)`))
-  const nudges = await section(app, 'Follow up')
-  check('long wait in Follow up, with who and days', nudges?.[0]?.startsWith('Waiting 9 daysSigned pilot agreement · Northwind AV'), JSON.stringify(nudges))
-  const fresh = await section(app, 'New')
-  check('New: the three tasks and the Review line', fresh?.length === 4 && fresh.at(-1).startsWith('Review1 suggestion in Review'), JSON.stringify(fresh))
-  check('only three sections', (await app.eval(`return document.querySelectorAll('[data-briefing] .b-sec').length`)) === 3)
-  check('Review suggestions button with count', /Review suggestions\s*1/.test(await card(app)), await card(app))
-  check('Follow up and New side by side, under Do next', await app.eval(`const s = [...document.querySelectorAll('[data-briefing] .b-sec')].map(e => e.getBoundingClientRect().top); return Math.abs(s[1] - s[2]) < 2 && s[0] < s[1]`))
+  check('waiting items stay out of Do next', !top?.some((t) => t.includes('Signed pilot agreement')), JSON.stringify(top))
+  check('only Do next: no Follow up, New, or Review button', (await app.eval(`return document.querySelectorAll('[data-briefing] .b-sec').length`)) === 1 && !/Follow up|Review suggestions/.test(await card(app)), await card(app))
+  check('Focus hidden while Do next has items', !(await focusShown()))
+  check('Meetings and Waiting side by side under the briefing', await app.eval(`const w = [...document.querySelectorAll('.card')].find(c => c.textContent.startsWith('Waiting on others')).getBoundingClientRect(); const b = document.querySelector('[data-briefing]').getBoundingClientRect(); return w.top > b.bottom && w.left > b.left + b.width / 3`))
   check('dated today', (await card(app)).includes('· Today,'))
   await app.screenshot(join(shots, 'briefing-02-today.png'))
 
@@ -107,13 +107,25 @@ try {
   // An AI failure keeps the last briefing.
   await app.eval(`await window.cos['settings.save']({ ...(await window.cos['settings.get']()), aiProvider: 'claude' }); return true`)
   await app.clickText('Refresh', '[data-briefing] button')
-  check('failure: error shown, last briefing kept', await waitForText(app, "Couldn't write the briefing") && (await card(app)).includes('Your last briefing is below') && (await card(app)).includes('Do next'))
+  check('failure: error shown, today\'s briefing kept', await waitForText(app, "Couldn't write the briefing") && (await card(app)).includes("Today's briefing is below") && (await card(app)).includes('Do next'))
   check('failure: button says Try again', (await card(app)).includes('Try again'))
   check('failure: nothing saved', (await app.eval(`return (await window.cos['briefing.list']()).length`)) === 3)
   await app.screenshot(join(shots, 'briefing-04-error.png'))
   await app.eval(`await window.cos['settings.save']({ ...(await window.cos['settings.get']()), aiProvider: 'demo' }); return true`)
-
   check('no renderer errors', app.errors.length === 0, app.errors.join(' | '))
+
+  // A briefing from an earlier day doesn't show on Today; it stays in History.
+  await app.close()
+  const db = new DatabaseSync(join(dataDir, 'chiefofstaff.db'))
+  db.prepare('UPDATE briefings SET created_at = ?').run(new Date(Date.now() - 2 * 86400000).toISOString())
+  db.close()
+  app = await launch({ appDir, dataDir, fresh: false })
+  await app.waitFor('[data-briefing]')
+  await app.sleep(800)
+  check("earlier day: card is just Briefing, History, and Write today's briefing", (await card(app)) === "✦BriefingHistoryWrite today's briefing", await card(app))
+  check('earlier day: Focus shows', await focusShown())
+  await app.screenshot(join(shots, 'briefing-05-earlier-day.png'))
+  check('no renderer errors after restart', app.errors.length === 0, app.errors.join(' | '))
 } catch (e) {
   results.push(`ERROR  ${e?.stack ?? String(e)}`)
 } finally {

@@ -43,7 +43,7 @@ class Fake implements AiProvider {
     return { reply_all: false, body: 'Hi.' }
   }
   async writeBriefing() {
-    return this.o.briefing ?? { summary: 'S', priorities: [], nudges: [], new_items: [], priority_changes: [] }
+    return this.o.briefing ?? { summary: 'S', priorities: [], priority_changes: [] }
   }
   async writeWeeklyReflection() {
     return { summary: '', went_well: [], slipped: [], focus_next: [] }
@@ -54,14 +54,11 @@ class Fake implements AiProvider {
 }
 
 const briefingInput = (): BriefingInput => ({
-  userName: 'Frank Cusano', today: '2026-11-04', weekday: 'Wednesday', sinceLabel: 'Nov 3, 4:40 PM',
+  userName: 'Frank Cusano', today: '2026-11-04', weekday: 'Wednesday',
   tasks: [
     { id: 1, title: 'Roadmap slides', project: null, requester: null, due: null, overdueDays: null, priority: 40, aiChange: { delta: 10, reason: 'Board meeting moved up.' }, reason: null, notes: null, updates: [] },
     { id: 2, title: 'Old wiki cleanup', project: null, requester: null, due: null, overdueDays: null, priority: 30, aiChange: null, reason: null, notes: null, updates: [] },
   ],
-  waiting: [],
-  newTasks: [],
-  newReviewCount: 0,
 })
 
 describe('priority adjustments: rules', () => {
@@ -90,7 +87,7 @@ describe('priority adjustments: rules', () => {
     expect(system).toMatch(/priority_changes/)
     expect(system).toMatch(/-15 to 15/)
     expect(user).toContain('priority 40, AI change +10: Board meeting moved up.')
-    const b = assembleBriefing(briefingInput(), { summary: 'S', priorities: [], nudges: [], new_items: [], priority_changes: [change(2, -8, 'Nobody uses the wiki.'), change(9, 5)] })
+    const b = assembleBriefing(briefingInput(), { summary: 'S', priorities: [], priority_changes: [change(2, -8, 'Nobody uses the wiki.'), change(9, 5)] })
     expect(b.adjustments).toEqual([{ taskId: 2, delta: -8, reason: 'Nobody uses the wiki.' }])
   })
 
@@ -163,7 +160,7 @@ describe('priority adjustments: saving and applying', () => {
 
   it('a briefing applies changes; Basic changes none', async () => {
     const t = tasks.save(task({ title: 'Deck' }))
-    const fake = new Fake({ briefing: { summary: 'S', priorities: [], nudges: [], new_items: [], priority_changes: [change(t.id, 9, 'Board meeting moved up.')] } })
+    const fake = new Fake({ briefing: { summary: 'S', priorities: [], priority_changes: [change(t.id, 9, 'Board meeting moved up.')] } })
     await new BriefingService(db, tasks, () => fake, () => 'Frank Cusano').write()
     expect(tasks.get(t.id)!.aiAdjustment).toMatchObject({ delta: 9, origin: 'briefing', originLabel: null })
     await new BriefingService(db, tasks, () => new DemoProvider(), () => 'Frank Cusano').write()
