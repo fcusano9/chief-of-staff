@@ -8,6 +8,7 @@ Mockups are a record of what was approved at the time and aren't updated afterwa
 
 | Mockup | Added | Status |
 |---|---|---|
+| [today-cleanup](today-cleanup.html) | Dec 29 | Current: Today without the count tiles, Follow up, and New, and only today's briefing (issue #89) |
 | [auto-context](auto-context.html) | Dec 16 | Current: updates added without review and the Updates ×; no count in Review (Trace "None") |
 | [task-resolution](task-resolution.html) | Nov 20 | Partly: the Review card shows the resolution as text, edited with Enter, not in an open box |
 | [model-test](model-test.html) | Nov 19 | Current: model tests and Effort (Developer Tools) |

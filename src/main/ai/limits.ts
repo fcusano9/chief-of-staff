@@ -17,12 +17,6 @@ export const MIN_PRIORITIES = 3
 /** Daily briefing: at most this many top priorities, unless more than this are overdue (every overdue task is shown). */
 export const MAX_PRIORITIES = 5
 
-/** Daily briefing: at most this many waiting-on items to follow up on. */
-export const MAX_NUDGES = 3
-
-/** Daily briefing: at most this many items new since the last briefing (plus a Review line). */
-export const MAX_NEW = 8
-
 /** Weekly reflection: points per list (Went well, Slipped, Focus next). */
 export const MAX_POINTS = 3
 
@@ -82,9 +76,6 @@ export const IMPORT_TEXT_CHARS = {
 
 /** Daily briefing: open tasks sent for it to pick priorities from, highest priority first (overdue ones always go, even past this). */
 export const BRIEFING_TASKS_SENT = 25
-
-/** Daily briefing: waiting-on items sent. */
-export const BRIEFING_WAITING_SENT = 20
 
 /** Daily briefing: characters of each task's Notes sent. */
 export const BRIEFING_NOTES_CHARS = 300

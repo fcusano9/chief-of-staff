@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Task, TodaySummary } from '@shared/types'
+import type { Task } from '@shared/types'
 import { cos } from '../api'
 import { daysSince, TaskRow } from '../components/bits'
 import { BriefingCard } from '../components/Briefing'
@@ -12,23 +12,40 @@ const greeting = (h: number) => (h < 12 ? 'Good morning' : h < 17 ? 'Good aftern
 export function TodayScreen() {
   const { openTask, go, version, settings } = useApp()
   useShortcutHints([['N', 'new task'], ['G R', 'review']])
-  const [summary, setSummary] = useState<TodaySummary | null>(null)
   const [focus, setFocus] = useState<Task[]>([])
+  // Focus shows only until today's briefing gives a Do next (BriefingCard decides).
+  const [showFocus, setShowFocus] = useState(false)
   const [waiting, setWaiting] = useState<Task[]>([])
 
   useEffect(() => {
-    void cos['tasks.summary']().then(setSummary)
     void cos['tasks.listActive']().then((t) => setFocus(t.filter((x) => x.status !== 'waiting_on').slice(0, 7)))
     void cos['tasks.listWaiting']().then((t) => setWaiting(t.slice(0, 5)))
   }, [version])
 
   const now = new Date()
-  const metrics: [string, number | undefined, string, () => void][] = [
-    ['Urgent', summary?.urgent, 'var(--danger)', () => go('tasks')],
-    ['Overdue', summary?.overdue, 'var(--warn)', () => go('tasks')],
-    ['Waiting on', summary?.waitingOn, 'var(--text)', () => go('waiting')],
-    ['Open', summary?.open, 'var(--text)', () => go('tasks')],
-  ]
+
+  const waitingCard = (
+    <div className="card">
+      <div className="row" style={{ marginBottom: 6 }}>
+        <span className="label">Waiting on others</span>
+        <div className="spacer" />
+        <button className="btn ghost" style={{ padding: '0 6px', fontSize: 'var(--fs-sm)' }} onClick={() => go('waiting')}>
+          All →
+        </button>
+      </div>
+      {waiting.map((t) => {
+        const d = daysSince(t.waitingSince)
+        return (
+          <div key={t.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }} onClick={() => openTask({ id: t.id, waiting: t.status === 'waiting_on' })}>
+            <span className="ttl" style={{ flex: 1 }}>{t.title}</span>
+            <span className="muted ttl" style={{ maxWidth: 110 }}>{t.waitingOn}</span>
+            <span className={`mono ${d > 5 ? 's-mid' : 'muted'}`} style={{ width: 30, textAlign: 'right' }}>{d}d</span>
+          </div>
+        )
+      })}
+      {waiting.length === 0 && <div className="muted">Nothing is waiting on anyone.</div>}
+    </div>
+  )
 
   return (
     <div className="page">
@@ -43,53 +60,32 @@ export function TodayScreen() {
         </button>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 14 }}>
-        {metrics.map(([label, n, color, onClick]) => (
-          <button key={label} className="card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={onClick}>
-            <div className="label">{label}</div>
-            <div className="stat" style={{ color: n ? color : 'var(--text)' }}>{n ?? '–'}</div>
-          </button>
-        ))}
-      </div>
-
       <div style={{ marginBottom: 14 }}>
-        <BriefingCard />
+        <BriefingCard onFocus={setShowFocus} />
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}>
-        <div>
-          <h2 style={{ marginTop: 0 }}>Focus · highest priority first</h2>
-          <div className="list">
-            {focus.map((t) => (
-              <TaskRow key={t.id} task={t} showWhy={false} onClick={() => openTask({ id: t.id, waiting: t.status === 'waiting_on' })} />
-            ))}
-            {focus.length === 0 && <div className="empty">Nothing open. Press N to add a task.</div>}
-          </div>
-        </div>
-        <div className="grid" style={{ alignContent: 'start' }}>
-          <MeetingsCard />
-          <div className="card">
-            <div className="row" style={{ marginBottom: 6 }}>
-              <span className="label">Waiting on others</span>
-              <div className="spacer" />
-              <button className="btn ghost" style={{ padding: '0 6px', fontSize: 'var(--fs-sm)' }} onClick={() => go('waiting')}>
-                All →
-              </button>
+      {showFocus ? (
+        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)' }}>
+          <div>
+            <h2 style={{ marginTop: 0 }}>Focus · highest priority first</h2>
+            <div className="list">
+              {focus.map((t) => (
+                <TaskRow key={t.id} task={t} showWhy={false} onClick={() => openTask({ id: t.id, waiting: t.status === 'waiting_on' })} />
+              ))}
+              {focus.length === 0 && <div className="empty">Nothing open. Press N to add a task.</div>}
             </div>
-            {waiting.map((t) => {
-              const d = daysSince(t.waitingSince)
-              return (
-                <div key={t.id} className="row" style={{ padding: '3px 0', cursor: 'pointer' }} onClick={() => openTask({ id: t.id, waiting: t.status === 'waiting_on' })}>
-                  <span className="ttl" style={{ flex: 1 }}>{t.title}</span>
-                  <span className="muted ttl" style={{ maxWidth: 110 }}>{t.waitingOn}</span>
-                  <span className={`mono ${d > 5 ? 's-mid' : 'muted'}`} style={{ width: 30, textAlign: 'right' }}>{d}d</span>
-                </div>
-              )
-            })}
-            {waiting.length === 0 && <div className="muted">Nothing is waiting on anyone.</div>}
+          </div>
+          <div className="grid" style={{ alignContent: 'start' }}>
+            <MeetingsCard />
+            {waitingCard}
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', alignItems: 'start' }}>
+          <MeetingsCard />
+          {waitingCard}
+        </div>
+      )}
     </div>
   )
 }

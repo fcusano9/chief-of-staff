@@ -374,13 +374,6 @@ export interface ContextBrief {
   updatedAt: string | null
 }
 
-export interface TodaySummary {
-  urgent: number
-  waitingOn: number
-  overdue: number
-  open: number
-}
-
 export interface TaskFilter {
   projectId?: number
   noProjectOnly?: boolean
@@ -727,12 +720,9 @@ export interface Briefing {
   trigger: BriefingTrigger
   /** The AI that wrote it, e.g. "Claude Opus 5.5" or "Basic". */
   writtenBy: string
-  /** Start of the "New since last briefing" window (the previous briefing, or a day back). */
-  since: string
   summary: string
+  /** Do next. */
   priorities: BriefingItem[]
-  nudges: BriefingItem[]
-  newItems: BriefingItem[]
 }
 
 /** A briefing in the History list. */

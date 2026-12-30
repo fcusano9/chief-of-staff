@@ -61,21 +61,12 @@ const followUp = reply({ task: { title: 'Waiting on Dana: tier 2 discount', note
 const retry = reply({ style: 'Short. Sign off as Frank.', revision: { note: 'Push to Monday', previous: 'Hi Dana, yes.' } })
 
 const briefing = (o: Partial<BriefingInput> = {}): BriefingInput => ({
-  userName: 'Frank Cusano', today: '2026-11-04', weekday: 'Wednesday', sinceLabel: 'Nov 3, 4:40 PM',
+  userName: 'Frank Cusano', today: '2026-11-04', weekday: 'Wednesday',
   tasks: [
     { id: 1, title: 'Roadmap slides', project: 'Roadmap', requester: 'Dana Lee', due: '2026-11-04', overdueDays: null, priority: 92, reason: 'Due today', notes: 'Timeline done.\n  Risks open.', updates: ['Nov 3: Dana wants it by 4.'], aiChange: { delta: -5, reason: 'Less urgent.' } },
     { id: 2, title: 'Review margin model', project: null, requester: null, due: '2026-11-03', overdueDays: 1, priority: 74, reason: null, notes: null, updates: [], aiChange: null },
     { id: 3, title: 'Old task', project: null, requester: null, due: '2026-11-01', overdueDays: 3, priority: 50, reason: null, notes: null, updates: [], aiChange: null },
   ],
-  waiting: [
-    { id: 10, title: 'Signed pilot agreement', project: 'Portal', waitingOn: 'Northwind AV', days: 8, followUps: 2, due: '2026-11-10', updates: ['Nov 1: Sent reminder.'] },
-    { id: 11, title: 'Quote', project: null, waitingOn: 'Alex', days: 1, followUps: 1, due: null, updates: [] },
-  ],
-  newTasks: [
-    { id: 3, title: 'Pick a training platform', project: 'Training', waitingOn: null, fallbackNote: 'Added.' },
-    { id: 12, title: 'Signed NDA', project: null, waitingOn: 'Legal', fallbackNote: 'Now waiting.' },
-  ],
-  newReviewCount: 2,
   ...o,
 })
 
@@ -116,8 +107,8 @@ describe('every AI request matches the saved snapshot', () => {
     'project card, Claude': () => buildStatusRequest(claude, projectCard),
     'task card, Ollama': () => buildOllamaStatusRequest(local, card({ notes: null, lines: [] })),
     'briefing, Claude': () => buildBriefingRequest(claude, briefing()),
-    'briefing, Claude, quiet day': () => buildBriefingRequest(claude, briefing({ tasks: [], waiting: [], newTasks: [], newReviewCount: 1 })),
-    'briefing, Ollama': () => buildOllamaBriefingRequest(local, briefing({ newReviewCount: 0 })),
+    'briefing, Claude, quiet day': () => buildBriefingRequest(claude, briefing({ tasks: [] })),
+    'briefing, Ollama': () => buildOllamaBriefingRequest(local, briefing()),
     'weekly, Claude': () => buildWeeklyRequest(claude, weekly()),
     'weekly, Claude, last day and long lists': () => buildWeeklyRequest(claude, weekly({ lastDay: true, completed: many(42, (i) => ({ title: `T${i}`, project: null, day: 'Tue' })), added: [], slipping: [], waiting: [] })),
     'weekly, Ollama': () => buildOllamaWeeklyRequest(local, weekly()),
@@ -157,9 +148,8 @@ describe('prompt safety and limits', () => {
   }
 
   it('quotes the limits the code enforces', async () => {
-    const { MAX_AI_ADJUSTMENT, MAX_NUDGES, MAX_POINTS, MAX_PRIORITIES, MAX_STATUS_BULLETS, MIN_PRIORITIES } = await import('../src/main/ai/limits')
+    const { MAX_AI_ADJUSTMENT, MAX_POINTS, MAX_PRIORITIES, MAX_STATUS_BULLETS, MIN_PRIORITIES } = await import('../src/main/ai/limits')
     expect(systemOf(every.briefing)).toContain(`the ${MIN_PRIORITIES} to ${MAX_PRIORITIES} tasks`)
-    expect(systemOf(every.briefing)).toContain(`up to ${MAX_NUDGES} items`)
     expect(systemOf(every.briefing)).toContain(`from -${MAX_AI_ADJUSTMENT} to ${MAX_AI_ADJUSTMENT}`)
     expect(systemOf(every['task card'])).toContain(`2 or ${MAX_STATUS_BULLETS} short bullets`)
     expect(systemOf(every.weekly)).toContain(`went_well: up to ${MAX_POINTS} short points`)

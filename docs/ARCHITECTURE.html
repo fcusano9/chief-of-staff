@@ -530,8 +530,8 @@ window.COS_MODEL = {
     { "id": "svc-tasks", "zone": "main", "x": 496, "y": 80, "w": 150, "h": 44, "label": "Tasks", "hint": "Save, score, list", "sub": "TaskService", "tags": ["db", "timer"],
       "plain": "Keeps every task with its subtasks, works out its priority score, and gives each screen its lists: open tasks by priority, waiting items by longest wait, done items newest first.",
       "points": ["A save is one step: the task, its subtasks, its new score, and its Activity lines are written together.", "Entering Waiting on records when the wait started; entering Done records when, and who it was waiting on.", "All open scores are recomputed at startup and every 30 minutes, because time passing changes them.", "Merge moves another item's Notes, subtasks, Updates, Activity, and linked imports into the kept one, with the fields the user picked, then removes it."],
-      "files": [{ "path": "src/main/services/tasks.ts", "names": ["TaskService", "listActive", "listDone", "save", "reopen", "recomputeAll", "summary"] }, { "path": "src/shared/priority.ts", "names": ["scorePriority", "needsFollowUp"] }, { "path": "src/main/services/task-merge.ts", "names": ["TaskMergeService"] }, { "path": "src/shared/merge.ts", "names": ["mergeFields", "mergedInput", "mergeProblem"] }],
-      "ipc": ["tasks.listActive", "tasks.listWaiting", "tasks.listDone", "tasks.reopen", "tasks.listForPerson", "tasks.get", "tasks.save", "tasks.setStatus", "tasks.delete", "tasks.summary", "tasks.merge"],
+      "files": [{ "path": "src/main/services/tasks.ts", "names": ["TaskService", "listActive", "listDone", "save", "reopen", "recomputeAll"] }, { "path": "src/shared/priority.ts", "names": ["scorePriority", "needsFollowUp"] }, { "path": "src/main/services/task-merge.ts", "names": ["TaskMergeService"] }, { "path": "src/shared/merge.ts", "names": ["mergeFields", "mergedInput", "mergeProblem"] }],
+      "ipc": ["tasks.listActive", "tasks.listWaiting", "tasks.listDone", "tasks.reopen", "tasks.listForPerson", "tasks.get", "tasks.save", "tasks.setStatus", "tasks.delete", "tasks.merge"],
       "tables": ["work_items", "subtasks"], "rules": ["b-tasks", "b-priority-score", "b-lists"], "flows": ["recompute", "accept"] },
     { "id": "svc-directory", "zone": "main", "x": 496, "y": 134, "w": 150, "h": 44, "label": "Projects & people", "hint": "Plus their Updates", "sub": "directory.ts", "tags": ["db", "ai"],
       "plain": "Projects, people, and the dated Updates every task, project, and person carries. Archived projects are kept apart, so lists, editors, and the AI skip them.",
@@ -590,7 +590,7 @@ window.COS_MODEL = {
       "tables": ["model_tests", "model_test_runs", "model_test_suggestions", "model_test_calls"], "rules": ["b-developer-tools-and-model-tests", "a-model-tests-settings-developer-tools", "a-effort-settings-ai-with-developer-tools-on"] },
 
     { "id": "svc-briefing", "zone": "main", "x": 816, "y": 80, "w": 150, "h": 44, "label": "Daily briefing", "hint": "On click only", "sub": "BriefingService", "tags": ["db", "ai"],
-      "plain": "Writes the briefing on Today when the user clicks: a summary, Do next, Follow up, and New. Items always come from real tasks; the AI only picks them and writes the notes.",
+      "plain": "Writes the briefing on Today when the user clicks: a summary and Do next. Items always come from real tasks; the AI only picks them and writes the notes.",
       "points": ["Every overdue task leads Do next, even if the AI skipped it.", "Each top priority's status card and any AI priority changes are saved with it.", "Every briefing is kept; the AI requests for the newest 5."],
       "files": [{ "path": "src/main/services/briefings.ts", "names": ["BriefingService", "write", "buildInput"] }, { "path": "src/main/ai/briefing.ts", "names": ["assembleBriefing", "demoBriefing"] }],
       "ipc": ["briefing.latest", "briefing.list", "briefing.get", "briefing.write", "briefing.isWriting", "briefing.aiCalls"],
@@ -806,14 +806,14 @@ window.COS_MODEL = {
         { "title": "Extract like any import", "text": "The conversation goes through Import. Mail rules apply: no Needs reply if the user wrote last, and a wait starts when the user sent the ask.", "nodes": ["svc-mail", "svc-import", "ai-provider"], "edges": [["svc-mail", "svc-import"], ["svc-import", "ai-provider"]], "code": "src/main/services/sources.ts · applyMailRules" },
         { "title": "Review fills up as it goes", "text": "Suggestions reach Review after each conversation. Stop finishes the current one; the rest are offered next time, and the start date doesn't move.", "nodes": ["svc-review", "ui-review"], "edges": [["svc-import", "svc-review"]], "code": "src/main/services/mail.ts · MailService" }
       ] },
-    { "id": "briefing", "title": "Daily briefing", "summary": "Written only when the user clicks Write briefing. The AI chooses and words; the items always come from real tasks.",
+    { "id": "briefing", "title": "Daily briefing", "summary": "Written only when the user clicks Write today's briefing. The AI chooses and words; the items always come from real tasks.",
       "steps": [
-        { "title": "Write briefing", "text": "The user clicks Write briefing on Today (or uses Ctrl+K). A second click while it's writing waits for the same one.", "nodes": ["ui-today", "bridge", "main-ipc", "svc-briefing"], "edges": [["ui-today", "bridge"], ["bridge", "main-ipc"], ["main-ipc", "svc-briefing"]], "code": "src/main/services/briefings.ts · write" },
-        { "title": "Gather what's open", "text": "The top 25 open tasks by priority (every overdue one, even past 25), the 20 longest waits, what's new since the last briefing, and the number of new Review suggestions.", "nodes": ["svc-briefing", "svc-tasks"], "edges": [["svc-briefing", "svc-tasks"]], "code": "src/main/services/briefings.ts · buildInput" },
-        { "title": "Ask the AI", "text": "The selected AI picks the top priorities and follow-ups, writes notes, and may write next steps and priority changes. Basic uses simple rules.", "nodes": ["svc-briefing", "ai-provider", "ai-claude", "ai-ollama", "ai-basic"], "edges": [["svc-briefing", "ai-provider"], ["ai-provider", "ai-claude"]], "code": "src/main/ai/claude.ts · buildBriefingRequest" },
-        { "title": "Assemble from real tasks", "text": "Every overdue task goes first. Ids the AI made up are dropped. Do next holds up to 5, Follow up 3, New 8.", "nodes": ["ai-checks", "svc-briefing"], "edges": [["ai-checks", "svc-briefing"]], "code": "src/main/ai/briefing.ts · assembleBriefing" },
+        { "title": "Write briefing", "text": "The user clicks Write today's briefing on Today (or uses Ctrl+K). A second click while it's writing waits for the same one.", "nodes": ["ui-today", "bridge", "main-ipc", "svc-briefing"], "edges": [["ui-today", "bridge"], ["bridge", "main-ipc"], ["main-ipc", "svc-briefing"]], "code": "src/main/services/briefings.ts · write" },
+        { "title": "Gather what's open", "text": "The top 25 open tasks by priority (every overdue one, even past 25). Waiting items aren't sent.", "nodes": ["svc-briefing", "svc-tasks"], "edges": [["svc-briefing", "svc-tasks"]], "code": "src/main/services/briefings.ts · buildInput" },
+        { "title": "Ask the AI", "text": "The selected AI picks the top priorities, writes notes, and may write next steps and priority changes. Basic uses simple rules.", "nodes": ["svc-briefing", "ai-provider", "ai-claude", "ai-ollama", "ai-basic"], "edges": [["svc-briefing", "ai-provider"], ["ai-provider", "ai-claude"]], "code": "src/main/ai/claude.ts · buildBriefingRequest" },
+        { "title": "Assemble from real tasks", "text": "Every overdue task goes first. Ids the AI made up are dropped. Do next holds up to 5.", "nodes": ["ai-checks", "svc-briefing"], "edges": [["ai-checks", "svc-briefing"]], "code": "src/main/ai/briefing.ts · assembleBriefing" },
         { "title": "Save it all together", "text": "The briefing, its AI requests, the usage, each Do next task's status card, and any priority changes are saved in one step. AI requests are kept for the newest 5 briefings.", "nodes": ["svc-briefing", "st-db", "svc-cards", "svc-adjust", "svc-usage"], "edges": [["svc-briefing", "svc-cards"], ["svc-briefing", "svc-adjust"], ["svc-briefing", "svc-usage"]], "code": "src/main/services/briefings.ts · writeNow" },
-        { "title": "Shown on Today", "text": "Tags like Overdue, Due today, or Waiting 8 days come from the task data, never the AI. History keeps every briefing.", "nodes": ["ui-today"], "code": "src/renderer/src/components/Briefing.tsx · Briefing" }
+        { "title": "Shown on Today", "text": "Only today's briefing shows. Tags like Overdue or Due today come from the task data, never the AI. History keeps every briefing.", "nodes": ["ui-today"], "code": "src/renderer/src/components/Briefing.tsx · Briefing" }
       ] },
     { "id": "weekly", "title": "Weekly review", "summary": "The lists need no AI and build themselves. Ended weeks are saved once and frozen; the reflection is written only on click.",
       "steps": [
@@ -921,11 +921,11 @@ window.COS_MODEL = {
 
   "screens": [
     { "id": "today", "label": "Today", "group": "main", "key": "G T",
-      "plain": "Where the day starts. Four counts, then the daily briefing, then the work to focus on and the week's meetings.",
-      "sketch": [["Urgent", "Waiting on", "Overdue", "Open"], ["**Daily briefing** · summary · Do next · Follow up · New"], ["**Focus** · highest priority first", "**Meetings** · today · rest of the week · **Waiting** · longest first"]],
-      "shows": ["Urgent counts tasks at 80 or more.", "The briefing is written only on Write briefing or Refresh.", "Focus shows the 7 highest open tasks; Waiting the 5 longest waits.", "Meetings lists today's, with the rest of the week folded. A meeting opens a panel with its attendees and their open tasks."],
+      "plain": "Where the day starts. The daily briefing, full width, then the week's meetings and the longest waits. Focus shows until today's briefing gives a Do next.",
+      "sketch": [["**Daily briefing** · summary · Do next"], ["**Meetings** · today · rest of the week", "**Waiting** · longest first"]],
+      "shows": ["Only a briefing written today shows; until then the card is just Write today's briefing, and earlier ones stay in History.", "Focus (the 7 highest open tasks) shows with no briefing today or an empty Do next; Waiting shows the 5 longest waits.", "Meetings lists today's, with the rest of the week folded. A meeting opens a panel with its attendees and their open tasks."],
       "keys": [["Ctrl K", "Write briefing (in the palette)"]],
-      "calls": ["tasks.summary", "tasks.listActive", "tasks.listWaiting", "briefing.latest", "briefing.list", "briefing.get", "briefing.write", "briefing.isWriting", "briefing.aiCalls", "tasks.get", "calendar.week", "calendar.refresh", "calendar.open"],
+      "calls": ["tasks.listActive", "tasks.listWaiting", "briefing.latest", "briefing.list", "briefing.get", "briefing.write", "briefing.isWriting", "briefing.aiCalls", "tasks.get", "calendar.week", "calendar.refresh", "calendar.open"],
       "files": [{ "path": "src/renderer/src/screens/TodayScreen.tsx" }, { "path": "src/renderer/src/components/Briefing.tsx" }, { "path": "src/renderer/src/components/MeetingsCard.tsx" }, { "path": "src/renderer/src/components/MeetingPanel.tsx" }, { "path": "src/renderer/src/components/calendar.ts" }],
       "rules": ["b-lists", "b-daily-briefing", "a-daily-briefing-today", "b-meetings"] },
     { "id": "tasks", "label": "Tasks", "group": "main", "key": "G K",
@@ -1027,7 +1027,7 @@ window.COS_MODEL = {
     { "term": "Set by hand", "text": "A score the user types in. It always wins over the computed score and any AI change. Marked * in lists." },
     { "term": "Follow up", "text": "On Waiting, the group for waits with no reply after 3 business days. Separately, “follow-ups” counts how often the user has chased a task; each one raises its score." },
     { "term": "Business days", "text": "Monday to Friday, local time, counted from the day after a wait started." },
-    { "term": "Daily briefing", "text": "The card on Today: a one-line summary, Do next, Follow up, and New. Written only on click.", "see": [["flows", "briefing"]] },
+    { "term": "Daily briefing", "text": "The card on Today: a one-line summary and Do next. Written only on click.", "see": [["flows", "briefing"]] },
     { "term": "Weekly reflection", "text": "“Your week” on Weekly: a summary, Went well, Slipped, and Focus next, written by the AI on click for the current week." },
     { "term": "Partly recorded week", "text": "A week saved without full history (before the weekly review began, or when the app wasn't opened the week after). It shows Completed and New only." },
     { "term": "Basic", "text": "The built-in reader that uses simple rules instead of AI. The default; it sends nothing anywhere. Its id in the code is “demo”." },
@@ -1054,7 +1054,7 @@ window.COS_GENERATED = {
  "facts": {
   "version": "1.1.0",
   "schemaVersion": 23,
-  "channelCount": 103,
+  "channelCount": 102,
   "tableCount": 30,
   "priority": {
    "dueHorizonDays": 14,
@@ -1079,7 +1079,6 @@ window.COS_GENERATED = {
   "tasks.save",
   "tasks.setStatus",
   "tasks.delete",
-  "tasks.summary",
   "tasks.nextAction",
   "tasks.writeStatus",
   "tasks.dismissNextAction",
@@ -3139,11 +3138,6 @@ window.COS_GENERATED = {
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/tasks.ts\">\u003ccode>src/main/services/tasks.ts\u003c/code>\u003c/a> · \u003ccode>listActive\u003c/code>"
         ],
         [
-         "Urgent",
-         "Today's Urgent card counts open and waiting tasks at 80 or more.",
-         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/tasks.ts\">\u003ccode>src/main/services/tasks.ts\u003c/code>\u003c/a> · \u003ccode>summary\u003c/code>"
-        ],
-        [
          "When it's recomputed",
          "On every save; for every open task at startup and every 30 minutes; when the weights change; and when a person is saved or deleted, since their stars may have changed.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/index.ts\">\u003ccode>src/main/index.ts\u003c/code>\u003c/a>"
@@ -3202,7 +3196,7 @@ window.COS_GENERATED = {
         ],
         [
          "Today",
-         "Four counts (Urgent, Waiting on, Overdue, Open), the daily briefing, Focus (the 7 highest open tasks), Meetings, and Waiting (the 5 longest waits).",
+         "The daily briefing (full width), then Meetings and Waiting (the 5 longest waits). Focus (the 7 highest open tasks) shows only until today's briefing is written, or when its Do next is empty.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/renderer/src/screens/TodayScreen.tsx\">\u003ccode>src/renderer/src/screens/TodayScreen.tsx\u003c/code>\u003c/a>"
         ]
        ]
@@ -3725,13 +3719,13 @@ window.COS_GENERATED = {
        "rows": [
         [
          "When",
-         "Only when the user clicks Write briefing or Refresh, or uses Ctrl+K. A second click while one is being written waits for the same briefing.",
+         "Only when the user clicks Write today's briefing or Refresh, or uses Ctrl+K. A second click while one is being written waits for the same briefing.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/briefings.ts\">\u003ccode>src/main/services/briefings.ts\u003c/code>\u003c/a> · \u003ccode>write\u003c/code>"
         ],
         [
-         "New since",
-         "Counts from the last briefing, or the last 24 hours the first time.",
-         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/briefings.ts\">\u003ccode>src/main/services/briefings.ts\u003c/code>\u003c/a> · \u003ccode>buildInput\u003c/code>"
+         "Today only",
+         "Today shows only a briefing written today. Until one is, the card is just Briefing, History, and Write today's briefing; earlier briefings stay in History.",
+         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/renderer/src/components/Briefing.tsx\">\u003ccode>src/renderer/src/components/Briefing.tsx\u003c/code>\u003c/a> · \u003ccode>BriefingCard\u003c/code>"
         ],
         [
          "Do next",
@@ -3739,23 +3733,13 @@ window.COS_GENERATED = {
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/ai/briefing.ts\">\u003ccode>src/main/ai/briefing.ts\u003c/code>\u003c/a> · \u003ccode>assembleBriefing\u003c/code>"
         ],
         [
-         "Follow up",
-         "Up to 3 waiting items the AI picks.",
-         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/ai/briefing.ts\">\u003ccode>src/main/ai/briefing.ts\u003c/code>\u003c/a> · \u003ccode>assembleBriefing\u003c/code>"
-        ],
-        [
-         "New",
-         "Up to 8 items added or newly waiting, whether or not the AI wrote about them, plus a line with the number of new Review suggestions.",
-         "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/ai/briefing.ts\">\u003ccode>src/main/ai/briefing.ts\u003c/code>\u003c/a> · \u003ccode>assembleBriefing\u003c/code>"
-        ],
-        [
          "Tags come from the task",
-         "Overdue, Due today, Due Mon, Waiting 8 days, New task, and Review are worked out from the task as it was, never by the AI.",
+         "Overdue, Due today, Due tomorrow, and Due Mon are worked out from the task as it was, never by the AI.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/renderer/src/components/Briefing.tsx\">\u003ccode>src/renderer/src/components/Briefing.tsx\u003c/code>\u003c/a>"
         ],
         [
          "Items are real",
-         "The AI only picks ids from the lists it's sent; any other id is dropped.",
+         "The AI only picks ids from the open tasks it's sent; any other id is dropped.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/ai/briefing.ts\">\u003ccode>src/main/ai/briefing.ts\u003c/code>\u003c/a> · \u003ccode>assembleBriefing\u003c/code>"
         ],
         [
@@ -3765,12 +3749,12 @@ window.COS_GENERATED = {
         ],
         [
          "Kept",
-         "Every briefing, with titles as they were (History). The AI requests behind the newest 5.",
+         "Every briefing, with titles as they were (History). The AI requests behind the newest 5. Older briefings also saved Follow up and New; History no longer shows them.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/services/briefings.ts\">\u003ccode>src/main/services/briefings.ts\u003c/code>\u003c/a>"
         ],
         [
          "With Basic",
-         "Overdue tasks, then the top tasks (at least 4 in all), waits of 5 days or more as nudges, and no next steps.",
+         "Overdue tasks, then the top tasks (at least 4 in all), and no next steps.",
          "\u003ca class=\"src\" href=\"https://github.com/fcusano9/chief-of-staff/blob/main/src/main/ai/briefing.ts\">\u003ccode>src/main/ai/briefing.ts\u003c/code>\u003c/a> · \u003ccode>demoBriefing\u003c/code>"
         ]
        ]
@@ -4513,15 +4497,15 @@ window.COS_GENERATED = {
        "rows": [
         [
          "✅ When",
-         "Only when the user clicks Write briefing or Refresh, or uses Ctrl+K. No schedule yet."
+         "Only when the user clicks Write today's briefing or Refresh, or uses Ctrl+K. No schedule yet."
         ],
         [
          "✅ Sent",
-         "The top \u003cstrong>25 open tasks\u003c/strong> by priority (every overdue task, even past 25), \u003cstrong>20 waiting-on items\u003c/strong>, and what's new since the last briefing."
+         "The top \u003cstrong>25 open tasks\u003c/strong> by priority (every overdue task, even past 25). No waiting-on items, nothing new since the last briefing, and no Review count."
         ],
         [
          "✅ Output",
-         "Short wording: a summary under \u003cstrong>20 words\u003c/strong>, notes and next steps under \u003cstrong>10\u003c/strong>. A one-line summary; \u003cstrong>3 to 5\u003c/strong> top priorities (every overdue task, first, even if the AI skipped it); up to \u003cstrong>3\u003c/strong> waiting-on nudges; up to \u003cstrong>8\u003c/strong> new items, plus a Review line."
+         "Short wording: a summary under \u003cstrong>20 words\u003c/strong>, notes and next steps under \u003cstrong>10\u003c/strong>. A one-line summary; \u003cstrong>3 to 5\u003c/strong> top priorities (every overdue task, first, even if the AI skipped it)."
         ],
         [
          "✅ Status cards",

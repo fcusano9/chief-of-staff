@@ -247,7 +247,6 @@ const handlers: { [K in keyof Api]: (...args: Parameters<Api[K]>) => ReturnType<
   'tasks.save': (input) => tasks.save(input),
   'tasks.setStatus': (id, status, resolution) => tasks.setStatus(id, status, undefined, resolution),
   'tasks.delete': (id) => tasks.delete(id),
-  'tasks.summary': () => tasks.summary(),
   'tasks.nextAction': (taskId) => nextActions.get(taskId),
   'tasks.writeStatus': async (taskId) => {
     const task = tasks.get(taskId)

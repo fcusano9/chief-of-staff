@@ -2,6 +2,14 @@
 
 Newest first. Each entry records what was decided, why, and who decided. Add an entry whenever a choice would surprise someone reading the code later. When a later decision replaces part of an entry, the older entry says so with a **Later:** note rather than being rewritten.
 
+### 2026-12-30 · A simpler Today: Do next only, today's briefing only (Frank)
+Frank's choices for issue #89, part of #79 (mockup `design/today-cleanup.html`, approved). Today repeated the same facts in several places: count tiles, Focus, and the briefing's Follow up and New.
+- **Removed:** the four count tiles (the Tasks and Waiting tabs show the same), the briefing's Follow up and New (#73), and its Review suggestions button (the Review tab shows the count). The AI is no longer asked for Follow up or New. Who to chase stays on the Waiting card.
+- **Focus hides** while today's briefing has a Do next, since both answer "what should I work on". It shows when there's no briefing today or Do next is empty.
+- **Only today's briefing shows.** Until one is written, the card is just Briefing, History, and Write today's briefing, so the user writes one each day instead of reading a stale one. Earlier briefings stay in History.
+- **The briefing stays full width;** Meetings and the Waiting card sit side by side below it.
+- Older saved briefings keep their Follow up and New data, but History no longer shows them.
+
 ### 2026-12-29 · Context updates skip Review; task context merged into status updates (Frank)
 Frank's choices for issue #78 (mockup `design/auto-context.html`, approved). He accepted almost every context update, and reviewing them made imports slow, so only suggestions that change something stay in Review.
 - **Added without review:** project and person context (including a new role or company), and status updates that don't move a due date. Each only adds a dated line to Updates, marked with the import's name. This is a third exception to "the AI only proposes", next to status cards and AI priority changes.

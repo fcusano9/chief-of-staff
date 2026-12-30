@@ -15,7 +15,6 @@ import {
   type TaskFilter,
   type TaskInput,
   type TaskStatus,
-  type TodaySummary,
 } from '@shared/types'
 import { transaction } from '../db'
 import { taskChanges, TaskEventService } from './task-events'
@@ -253,18 +252,6 @@ export class TaskService {
   recomputeAll(): void {
     const ids = this.db.prepare(`SELECT w.id FROM work_items w WHERE ${ACTIVE_SQL}`).all() as { id: number }[]
     transaction(this.db, () => ids.forEach(({ id }) => this.rescore(Number(id))))
-  }
-
-  summary(): TodaySummary {
-    const active = this.load(`${SELECT} WHERE ${ACTIVE_SQL}`)
-    const now = this.now()
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    return {
-      urgent: active.filter((t) => effectivePriority(t) >= 80).length,
-      waitingOn: active.filter((t) => t.status === 'waiting_on').length,
-      overdue: active.filter((t) => t.dueDate != null && t.dueDate < today).length,
-      open: active.length,
-    }
   }
 
   private rescore(id: number): void {
